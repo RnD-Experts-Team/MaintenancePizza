@@ -175,9 +175,39 @@ returns the issue with:
 - `status_changes`, `notes`, `attachments`, troubleshooting fields — as today.
   An attachment carries `kind`: `before` | `after` for a job photo (its
   `original_name` starts "Before - " / "After - ", §3), else null.
-- `timeline`: one merged, newest-first list of {at, kind, text, actor}
-  (status changes, info requests/answers, inspections, approvals,
-  schedules, visits, payments, purchases, stock used, notes).
+- `timeline`: one merged, newest-first list of {at, kind, text, actor,
+  attachments, edited} (status changes, info requests/answers, inspections,
+  approvals, schedules, visits, payments, purchases, stock used, notes).
+  `edited` is true only on a `note` entry somebody has since changed — every
+  other kind records something that happened and cannot be rewritten. An
+  edited note keeps its original `at`: a correction does not move the entry.
+
+### Editing an update (note)
+
+`PATCH stores/{store}/tickets/{ticket}/notes/{note}` (and the storeless twin
+`PATCH tickets/{ticket}/notes/{note}`) — any note on the ticket, its issues or
+the records on them. The same three things the "Add update" dialog asks for,
+so the screen can reuse one form for both:
+
+| field | |
+|---|---|
+| `body` | required — an update with no text is not an update |
+| `is_private` | who can see it. Left out, the note stays as private (or as open) as it was; a different value re-stamps `locked_by` / `locked_at` |
+| `files[]` | photos to add, on top of the ones it carries (≤ 10 MB each) |
+| `remove_attachment_ids[]` | photos to take off. Soft-deleted, so the version this edit replaces still shows them; an id not on this note → 422 |
+
+Multipart rides on a POST with `_method=PATCH`, as every other upload does.
+404 when the note is not on that ticket, or the ticket not that store's. Who
+may edit is the auth rule's decision, as for locking.
+
+Every edit first keeps what it replaced, so the presented note gains:
+- `edited_at` — when it was last edited, null if never. Not `updated_at`,
+  which also moves when the note is locked or its owner is touched.
+- `revisions` — every earlier version, NEWEST FIRST, each `{id, body,
+  is_private, attachments, edited_by {id,name}, created_at}` as the note was
+  *before* that edit. `null` where the read did not load them (`edited_at`
+  always tells the truth); `[]` on a note nobody has edited. The note itself
+  always holds the current version — never rebuild it from here.
 
 Ticket lists (`GET tickets`, `GET stores/{store}/tickets`, and the ticket
 returned by create/restore) keep their light issue rows (no costs, no
@@ -535,3 +565,10 @@ summary / activity / watchlist: as today, with the new statuses.
 
 - Tickets can no longer be deleted (`DELETE stores/{store}/tickets/{ticket}` removed).
 - `GET maintenance-analytics/finances` takes `technician_ids[]` (several technicians together); `technician_id` still works for one.
+
+## Changes 2026-12-07
+
+- An update (note) on a ticket can be edited: `PATCH
+  stores/{store}/tickets/{ticket}/notes/{note}` and its storeless twin (§2,
+  "Editing an update"). Every edit keeps the version it replaced; a note now
+  carries `edited_at` and `revisions`, and its Activity entry `edited`.

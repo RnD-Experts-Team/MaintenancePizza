@@ -9,6 +9,7 @@ use App\Models\IssueApproval;
 use App\Models\IssueInfoRequest;
 use App\Models\IssueInspection;
 use App\Models\Note;
+use App\Models\NoteRevision;
 use App\Models\Ticket;
 use App\Models\TicketIssue;
 use App\Models\Warranty;
@@ -18,11 +19,17 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Creates and presents the polymorphic free-text notes that any entity can
  * carry. A note may itself have file attachments, which are persisted through
  * AttachmentService (the same pipeline the workflow records use).
+ *
+ * A note on a ticket can be edited after it was posted (update()). What it
+ * said before is kept as a NoteRevision, so the Activity feed can mark it
+ * edited and show the version it replaced; photos taken off are soft-deleted,
+ * so the revision that names them still reads back.
  *
  * A note on a ticket can be private ("locked", MOS only). Private notes never
  * appear in the notes embedded in other reads (presentMany); they come only
@@ -42,6 +49,9 @@ class NoteService
         IssueApproval::class => 'approval',
         Warranty::class => 'warranty',
     ];
+
+    /** What a note needs loaded to be presented in full, revisions included. */
+    private const WITH = ['attachments.creator', 'creator', 'locker', 'revisions.editor'];
 
     public function __construct(private AttachmentService $attachments) {}
 
@@ -70,7 +80,52 @@ class NoteService
             return $note;
         });
 
-        return $note->load(['attachments.creator', 'creator', 'locker']);
+        return $note->load(self::WITH);
+    }
+
+    /**
+     * Edit an update already posted: the same three things the "Add update"
+     * dialog asks for -- the text, who can see it, and its photos.
+     *
+     * What the note said before is kept first, as a revision, so the Activity
+     * feed can show that it was edited and what it replaced. Photos taken off
+     * are soft-deleted, never destroyed: the revision that names them still
+     * reads back, links and all.
+     *
+     * @param  array<int, UploadedFile>  $files  photos to add
+     * @param  array<int, int>  $removeAttachmentIds  photos to take off
+     */
+    public function update(
+        Note $note,
+        string $body,
+        ?bool $isPrivate,
+        array $files = [],
+        array $removeAttachmentIds = [],
+    ): Note {
+        $note->loadMissing(['attachments.creator']);
+
+        DB::transaction(function () use ($note, $body, $isPrivate, $files, $removeAttachmentIds) {
+            $this->snapshot($note);
+
+            $this->removeAttachments($note, $removeAttachmentIds);
+
+            $note->body = $body;
+
+            // Only a real change to who can see it re-stamps the lock, so the
+            // feed keeps saying who hid it and when, not who last fixed a typo.
+            if ($isPrivate !== null && $isPrivate !== (bool) $note->is_private) {
+                $note->is_private = $isPrivate;
+                $note->locked_by = Auth::id();
+                $note->locked_at = now();
+            }
+
+            $note->edited_at = now();
+            $note->save();
+
+            $this->attachments->store($note, $files);
+        });
+
+        return $note->fresh()->load(self::WITH);
     }
 
     /**
@@ -83,7 +138,50 @@ class NoteService
         $note->locked_at = now();
         $note->save();
 
-        return $note->load(['attachments.creator', 'creator', 'locker']);
+        return $note->load(self::WITH);
+    }
+
+    /**
+     * Freeze what the note is right now, before an edit changes it.
+     */
+    private function snapshot(Note $note): void
+    {
+        NoteRevision::query()->create([
+            'note_id' => $note->id,
+            'snapshot' => [
+                'body' => $note->body,
+                'is_private' => (bool) $note->is_private,
+                'attachments' => $this->attachments->presentMany($note) ?? [],
+            ],
+            'edited_by' => Auth::id(),
+        ]);
+    }
+
+    /**
+     * Take the named photos off the note. Soft-deleted, so the revision that
+     * names them still reads back. An id that is not this note's is a 422 --
+     * the same answer a payment edit gives.
+     *
+     * @param  array<int, int>  $ids
+     */
+    private function removeAttachments(Note $note, array $ids): void
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+
+        if ($ids === []) {
+            return;
+        }
+
+        $found = $note->attachments()->whereKey($ids)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $missing = array_values(array_diff($ids, $found));
+
+        if ($missing !== []) {
+            throw ValidationException::withMessages([
+                'remove_attachment_ids' => "File #{$missing[0]} is not on this note.",
+            ]);
+        }
+
+        $note->attachments()->whereKey($ids)->delete();
     }
 
     /**
@@ -96,7 +194,7 @@ class NoteService
     {
         return $this->onTicket($ticket)
             ->when(!$withPrivate, fn (Builder $q) => $q->where('is_private', false))
-            ->with(['attachments.creator', 'creator', 'locker'])
+            ->with(self::WITH)
             ->orderBy('created_at')
             ->orderBy('id')
             ->get();
@@ -127,6 +225,19 @@ class NoteService
                 ? ['id' => $note->locker->id, 'name' => $note->locker->name]
                 : null,
             'attachments' => $this->attachments->presentMany($note),
+            // When it was last edited; null on a note nobody has touched.
+            // Not updated_at: locking a note moves that one too.
+            'edited_at' => $note->edited_at,
+            // Every earlier version, NEWEST FIRST, each as the note was
+            // before that edit. `null` where the read did not load them --
+            // `edited_at` always tells the truth about whether there are any.
+            'revisions' => $note->relationLoaded('revisions')
+                ? $note->revisions
+                    ->sortByDesc('id')
+                    ->map(fn (NoteRevision $r) => $this->revision($r))
+                    ->values()
+                    ->all()
+                : null,
             'created_by' => $note->created_by,
             'creator' => $note->relationLoaded('creator') && $note->creator
                 ? [
@@ -137,6 +248,28 @@ class NoteService
                 : null,
             'created_at' => $note->created_at,
             'updated_at' => $note->updated_at,
+        ];
+    }
+
+    /**
+     * One earlier version of a note: what it said, who could see it, the
+     * photos it carried, and who replaced it.
+     *
+     * @return array<string, mixed>
+     */
+    private function revision(NoteRevision $revision): array
+    {
+        $snapshot = (array) $revision->snapshot;
+
+        return [
+            'id' => $revision->id,
+            'body' => $snapshot['body'] ?? null,
+            'is_private' => (bool) ($snapshot['is_private'] ?? false),
+            'attachments' => $snapshot['attachments'] ?? [],
+            'edited_by' => $revision->relationLoaded('editor') && $revision->editor
+                ? ['id' => $revision->editor->id, 'name' => $revision->editor->name]
+                : null,
+            'created_at' => $revision->created_at,
         ];
     }
 

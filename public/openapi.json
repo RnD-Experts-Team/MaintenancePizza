@@ -6036,6 +6036,139 @@
         }
       }
     },
+    "/stores/{store}/tickets/{ticket}/notes/{note}": {
+      "patch": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Edit an update (note) on this ticket",
+        "description": "The same three things the \"Add update\" dialog asks for -- the text, who can see it, its photos -- plus the photos to take off. What the note said before is kept as a revision and comes back in `revisions`; the note is marked with `edited_at` and its Activity entry with `edited: true`, in place, keeping its original time. Any note on the ticket or on anything on it; who may is the auth rule's decision. Send multipart (spoofing the method with `_method=PATCH` on a POST) when there are files.",
+        "operationId": "updateTicketNote",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "note",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "body"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "description": "The update's text. Required: an update with no text is not an update."
+                  },
+                  "is_private": {
+                    "type": "boolean",
+                    "description": "Who can see it. Leave it out to keep the note as private (or as open) as it was; sending a different value re-stamps locked_by / locked_at."
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "Photos to add, on top of the ones it already carries. Max 10 MB each."
+                  },
+                  "remove_attachment_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Photos to take off. Soft-deleted, so the version this edit replaces still shows them. An id that is not on this note is a 422."
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "body"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "description": "The update's text. Required: an update with no text is not an update."
+                  },
+                  "is_private": {
+                    "type": "boolean",
+                    "description": "Who can see it. Leave it out to keep the note as private (or as open) as it was; sending a different value re-stamps locked_by / locked_at."
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "Photos to add, on top of the ones it already carries. Max 10 MB each."
+                  },
+                  "remove_attachment_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Photos to take off. Soft-deleted, so the version this edit replaces still shows them. An id that is not on this note is a 422."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The note as it now stands, with the versions it replaced",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Note"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "The note is not on this ticket, or the ticket is not this store's"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
     "/tickets/{ticket}/notes/{note}/privacy": {
       "patch": {
         "tags": [
@@ -6091,6 +6224,131 @@
         "responses": {
           "200": {
             "description": "The note",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Note"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "The note is not on this ticket, or the ticket is not this store's"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/tickets/{ticket}/notes/{note}": {
+      "patch": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Edit an update (note) on this ticket",
+        "description": "The same three things the \"Add update\" dialog asks for -- the text, who can see it, its photos -- plus the photos to take off. What the note said before is kept as a revision and comes back in `revisions`; the note is marked with `edited_at` and its Activity entry with `edited: true`, in place, keeping its original time. Any note on the ticket or on anything on it; who may is the auth rule's decision. Send multipart (spoofing the method with `_method=PATCH` on a POST) when there are files.",
+        "operationId": "updateTicketNoteStoreless",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "note",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "body"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "description": "The update's text. Required: an update with no text is not an update."
+                  },
+                  "is_private": {
+                    "type": "boolean",
+                    "description": "Who can see it. Leave it out to keep the note as private (or as open) as it was; sending a different value re-stamps locked_by / locked_at."
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "Photos to add, on top of the ones it already carries. Max 10 MB each."
+                  },
+                  "remove_attachment_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Photos to take off. Soft-deleted, so the version this edit replaces still shows them. An id that is not on this note is a 422."
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "body"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "description": "The update's text. Required: an update with no text is not an update."
+                  },
+                  "is_private": {
+                    "type": "boolean",
+                    "description": "Who can see it. Leave it out to keep the note as private (or as open) as it was; sending a different value re-stamps locked_by / locked_at."
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "Photos to add, on top of the ones it already carries. Max 10 MB each."
+                  },
+                  "remove_attachment_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "Photos to take off. Soft-deleted, so the version this edit replaces still shows them. An id that is not on this note is a 422."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The note as it now stands, with the versions it replaced",
             "content": {
               "application/json": {
                 "schema": {
@@ -41277,6 +41535,20 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "edited_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the note was last edited; null if it never was. Not updated_at, which also moves when the note is locked."
+          },
+          "revisions": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/NoteRevision"
+            },
+            "description": "Every earlier version, newest first, each as the note was before that edit. null where the read did not load them; edited_at always says whether there are any."
           }
         }
       },
@@ -43610,6 +43882,46 @@
           "payments_count": {
             "type": "integer",
             "nullable": true
+          }
+        }
+      },
+      "NoteRevision": {
+        "type": "object",
+        "description": "What a note said before one edit replaced it.",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "body": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_private": {
+            "type": "boolean"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "description": "The files it carried then. A file an edit took off is soft-deleted, so it still reads back here."
+          },
+          "edited_by": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "description": "Who made the edit that replaced this version."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

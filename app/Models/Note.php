@@ -6,6 +6,7 @@ use Database\Factories\NoteFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -36,6 +37,7 @@ class Note extends Model
         return [
             'is_private' => 'boolean',
             'locked_at' => 'datetime',
+            'edited_at' => 'datetime',
         ];
     }
 
@@ -59,6 +61,17 @@ class Note extends Model
     public function attachments(): MorphMany
     {
         return $this->morphMany(Attachment::class, 'attachable');
+    }
+
+    /**
+     * Every earlier version of this note, oldest first. Empty on a note
+     * nobody has edited.
+     *
+     * @return HasMany<NoteRevision, $this>
+     */
+    public function revisions(): HasMany
+    {
+        return $this->hasMany(NoteRevision::class)->orderBy('id');
     }
 
     /** @return BelongsTo<User, $this> */

@@ -44,6 +44,7 @@ class TicketService
         'creator',
         'notes.creator',
         'notes.attachments.creator',
+        'notes.revisions.editor',
         'attachments.creator',
     ];
 

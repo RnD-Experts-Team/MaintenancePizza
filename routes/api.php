@@ -456,6 +456,10 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
         // Lock / unlock any note on this ticket (private = MOS only).
         Route::patch('notes/{note}/privacy', [TicketNoteController::class, 'privacy'])->name('stores.tickets.notes.privacy');
 
+        // Edit an update already on this ticket: its text, who can see it and
+        // its photos. Every edit keeps the version it replaced.
+        Route::patch('notes/{note}', [TicketNoteController::class, 'update'])->middleware('throttle:api-upload')->name('stores.tickets.notes.update');
+
         // Notes & attachments for each leaf workflow record (any number).
         Route::post('warranties/{warranty}/notes', [NoteController::class, 'warranty'])->middleware('throttle:api-upload')->name('tickets.warranties.notes');
         Route::post('warranties/{warranty}/attachments', [AttachmentController::class, 'warranty'])->middleware('throttle:api-upload')->name('tickets.warranties.attachments');

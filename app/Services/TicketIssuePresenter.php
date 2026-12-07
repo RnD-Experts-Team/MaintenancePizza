@@ -59,7 +59,7 @@ class TicketIssuePresenter
      */
     public static function with(): array
     {
-        $files = fn (string $rel) => [$rel.'.attachments.creator', $rel.'.notes.creator', $rel.'.notes.locker', $rel.'.notes.attachments.creator'];
+        $files = fn (string $rel) => [$rel.'.attachments.creator', $rel.'.notes.creator', $rel.'.notes.locker', $rel.'.notes.attachments.creator', $rel.'.notes.revisions.editor'];
 
         return [
             'issue' => fn ($q) => $q->withTrashed(),
@@ -71,6 +71,7 @@ class TicketIssuePresenter
             'notes.creator',
             'notes.locker',
             'notes.attachments.creator',
+            'notes.revisions.editor',
             'attachments.creator',
             'warranties.creator',
             ...$files('warranties'),
@@ -654,22 +655,24 @@ class TicketIssuePresenter
 
     /**
      * Everything that happened to the issue, newest first: {at, kind, text,
-     * actor, attachments}. The text is whole (the screen shortens it and
-     * offers the rest); the files are the ones that came with that step.
-     * Private notes never appear (as in every embedded read).
+     * actor, attachments, edited}. The text is whole (the screen shortens it
+     * and offers the rest); the files are the ones that came with that step.
+     * Private notes never appear (as in every embedded read). `edited` is
+     * true only on a note somebody has since changed -- every other kind of
+     * entry records something that happened and cannot be rewritten.
      *
-     * @return array<int, array{at: mixed, kind: string, text: string, actor: string|null, attachments: array<int, array<string, mixed>>}>
+     * @return array<int, array{at: mixed, kind: string, text: string, actor: string|null, attachments: array<int, array<string, mixed>>, edited: bool}>
      */
     private function timeline(TicketIssue $issue): array
     {
         $events = [];
-        $add = function ($at, string $kind, string $text, ?string $actor, iterable $files = []) use (&$events) {
+        $add = function ($at, string $kind, string $text, ?string $actor, iterable $files = [], bool $edited = false) use (&$events) {
             if ($at !== null) {
                 $attachments = [];
                 foreach ($files as $file) {
                     $attachments[] = $this->attachments->present($file);
                 }
-                $events[] = ['at' => Carbon::parse($at), 'kind' => $kind, 'text' => $text, 'actor' => $actor, 'attachments' => $attachments];
+                $events[] = ['at' => Carbon::parse($at), 'kind' => $kind, 'text' => $text, 'actor' => $actor, 'attachments' => $attachments, 'edited' => $edited];
             }
         };
 
@@ -762,7 +765,11 @@ class TicketIssuePresenter
             if ($n->is_private) {
                 continue;
             }
-            $add($n->created_at, 'note', 'Note: '.$n->body, $n->creator?->name, $n->attachments);
+            // The entry keeps its original time: an edit corrects what was
+            // said, it does not move it to the top of the feed. `edited` is
+            // the mark the screen shows; the note itself carries the
+            // versions it replaced.
+            $add($n->created_at, 'note', 'Note: '.$n->body, $n->creator?->name, $n->attachments, $n->edited_at !== null);
         }
 
         // Files put straight on the issue (the store's photos when it opened
