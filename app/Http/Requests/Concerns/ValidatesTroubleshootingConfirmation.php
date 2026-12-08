@@ -48,7 +48,7 @@ trait ValidatesTroubleshootingConfirmation
             return;
         }
 
-        $guides = app(TroubleshootingService::class)->gatingGuides($issueIds)->get()->groupBy('issue_id');
+        $guides = app(TroubleshootingService::class)->gatingGuidesByIssue($issueIds);
         $titles = Issue::withTrashed()->whereIn('id', $guides->keys())->pluck('title', 'id');
 
         foreach ($lines as $i => $line) {

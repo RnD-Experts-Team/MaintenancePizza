@@ -96,6 +96,23 @@ Adds `brand`, `model`, `part_number`, `unit` (each|box|pack|ft|m|gal|l|kg|lb|set
   warranty_until).
 - `PATCH part-units/{unit}` `{serial_number?, warranty_until?}`
 
+### Troubleshooting guides (shared across issues, 2026-12-08)
+One guide can be linked to several issues ("A sink or faucet has a major leak"
+is a Sink, a Sink faucet/tap and a Leakage problem). It is one guide: editing
+it changes it on every issue, with one version number.
+- `POST issues/{issue}/troubleshooting-guides` `{title, steps, link_url?, issue_ids?}`
+  — `issue_ids` links the new guide to other issues as well.
+- `PUT troubleshooting-guides/{guide}` `{title, steps, link_url?, issue_ids?}` —
+  `issue_ids` is the whole new list (at least one; live issues only): add an
+  issue to share the guide, drop one to take it off. Leave it out to keep the
+  links.
+- `DELETE troubleshooting-guides/{guide}` removes it from every issue.
+- A guide now returns `issue_ids` and `issues [{id, title}]`; `issue_id` is
+  gone. The library lists a shared guide under each of its issues (same id).
+- `fixed_count` / `not_fixed_count` count the guide on all of its issues.
+- Opening a ticket or logging a fix accepts the guide on any issue it is
+  linked to.
+
 ---------------------------------------------------------------------------
 
 ## 2. Tickets and the issue workflow

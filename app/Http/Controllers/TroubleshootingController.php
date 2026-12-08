@@ -17,13 +17,14 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
 /**
- * Troubleshooting guides -- several per issue, one per specific problem.
+ * Troubleshooting guides -- several per issue, one per specific problem. A
+ * guide can be linked to several issues: it is one guide, edited once.
  *
  *   GET    /troubleshooting-guides                               the library
  *   GET    /issues/{issue}/troubleshooting                       one issue and all its guides
- *   POST   /issues/{issue}/troubleshooting-guides                add a guide
- *   PUT    /troubleshooting-guides/{guide}                       replace it (new version)
- *   DELETE /troubleshooting-guides/{guide}                       remove it
+ *   POST   /issues/{issue}/troubleshooting-guides                add a guide (issue_ids: link it to more)
+ *   PUT    /troubleshooting-guides/{guide}                       replace it (new version; issue_ids relinks)
+ *   DELETE /troubleshooting-guides/{guide}                       remove it from every issue
  *   POST   /troubleshooting-guides/{guide}/attachments           files for the whole guide
  *   DELETE /troubleshooting-guides/{guide}/attachments/{file}
  *   POST   /troubleshooting-steps/{step}/attachments             files for one step
@@ -51,7 +52,7 @@ class TroubleshootingController extends Controller
     public function store(UpsertTroubleshootingGuideRequest $request, Issue $issue): JsonResponse
     {
         $data = $request->validated();
-        $guide = $this->guides->create($issue, $data['title'], $data['steps'], $data['link_url'] ?? null);
+        $guide = $this->guides->create($issue, $data['title'], $data['steps'], $data['link_url'] ?? null, $data['issue_ids'] ?? []);
 
         return response()->json(['data' => $this->guides->present($guide)], 201);
     }
@@ -60,7 +61,7 @@ class TroubleshootingController extends Controller
     {
         $data = $request->validated();
 
-        return ['data' => $this->guides->present($this->guides->update($guide, $data['title'], $data['steps'], $data['link_url'] ?? null))];
+        return ['data' => $this->guides->present($this->guides->update($guide, $data['title'], $data['steps'], $data['link_url'] ?? null, $data['issue_ids'] ?? null))];
     }
 
     public function destroy(TroubleshootingGuide $guide): Response

@@ -7,6 +7,7 @@ use Database\Factories\IssueFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -31,12 +32,14 @@ class Issue extends Model
 
     /**
      * What a store should try before opening a ticket for this issue: one
-     * guide per specific problem ("Won't heat", "Door won't close").
+     * guide per specific problem ("Won't heat", "Door won't close"). A guide
+     * can be shared with other issues.
      *
-     * @return HasMany<TroubleshootingGuide, $this>
+     * @return BelongsToMany<TroubleshootingGuide, $this>
      */
-    public function troubleshootingGuides(): HasMany
+    public function troubleshootingGuides(): BelongsToMany
     {
-        return $this->hasMany(TroubleshootingGuide::class)->orderBy('title')->orderBy('id');
+        return $this->belongsToMany(TroubleshootingGuide::class)->withTimestamps()
+            ->orderBy('troubleshooting_guides.title')->orderBy('troubleshooting_guides.id');
     }
 }

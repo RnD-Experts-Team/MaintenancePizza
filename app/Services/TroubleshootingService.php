@@ -10,61 +10,77 @@ use App\Models\TroubleshootingGuide;
 use App\Models\TroubleshootingStep;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Troubleshooting guides: several per catalog issue, one per specific
  * problem, shown to the store before it opens a ticket for that issue -- and
- * in a library everyone can browse. Also the record of problems a guide fixed,
- * which never become tickets.
+ * in a library everyone can browse. A guide can be linked to several issues;
+ * it is one guide, so an edit shows on all of them. Also the record of
+ * problems a guide fixed, which never become tickets.
  */
 class TroubleshootingService
 {
     /** Everything a presented guide shows. */
-    private const GUIDE_LOADS = ['steps.attachments.creator', 'attachments.creator', 'editor'];
+    private const GUIDE_LOADS = ['steps.attachments.creator', 'attachments.creator', 'editor', 'issues'];
 
     public function __construct(private AttachmentService $attachments)
     {
     }
 
     /**
+     * A new guide, on `$issue` and on any `$alsoFor` issues.
+     *
      * @param  array<int, array{id?: int|null, body?: string|null}>  $steps
+     * @param  array<int, int>  $alsoFor
      */
-    public function create(Issue $issue, string $title, array $steps, ?string $linkUrl): TroubleshootingGuide
+    public function create(Issue $issue, string $title, array $steps, ?string $linkUrl, array $alsoFor = []): TroubleshootingGuide
     {
-        return DB::transaction(function () use ($issue, $title, $steps, $linkUrl) {
-            $guide = new TroubleshootingGuide(['issue_id' => $issue->id]);
+        return DB::transaction(function () use ($issue, $title, $steps, $linkUrl, $alsoFor) {
+            $guide = new TroubleshootingGuide;
             $guide->version = 0;
 
-            return $this->write($guide, $title, $steps, $linkUrl);
+            return $this->write($guide, $title, $steps, $linkUrl, array_merge([$issue->id], $alsoFor));
         });
     }
 
     /**
      * Replace a guide's title, steps and link. Every save is a new version, so
-     * a ticket can say exactly which steps the manager tried.
+     * a ticket can say exactly which steps the manager tried. The guide is
+     * shared, so the change shows on every issue it is linked to.
      *
      * Steps sent with their id are kept (and so are their files); steps sent
      * without one are new; steps left out are removed, with their files.
      *
+     * `$issueIds`, when given, is the whole new list of issues the guide is
+     * linked to (link it to another issue, take it off one); null leaves the
+     * links as they are.
+     *
      * @param  array<int, array{id?: int|null, body?: string|null}>  $steps
+     * @param  array<int, int>|null  $issueIds
      */
-    public function update(TroubleshootingGuide $guide, string $title, array $steps, ?string $linkUrl): TroubleshootingGuide
+    public function update(TroubleshootingGuide $guide, string $title, array $steps, ?string $linkUrl, ?array $issueIds = null): TroubleshootingGuide
     {
-        return DB::transaction(fn () => $this->write($guide, $title, $steps, $linkUrl));
+        return DB::transaction(fn () => $this->write($guide, $title, $steps, $linkUrl, $issueIds));
     }
 
     /**
      * @param  array<int, array{id?: int|null, body?: string|null}>  $steps
+     * @param  array<int, int>|null  $issueIds
      */
-    private function write(TroubleshootingGuide $guide, string $title, array $steps, ?string $linkUrl): TroubleshootingGuide
+    private function write(TroubleshootingGuide $guide, string $title, array $steps, ?string $linkUrl, ?array $issueIds): TroubleshootingGuide
     {
         $guide->title = trim($title);
         $guide->link_url = $linkUrl ?: null;
         $guide->version = (int) $guide->version + 1;
         $guide->updated_by = Auth::id();
         $guide->save();
+
+        if ($issueIds !== null) {
+            $guide->issues()->sync(array_values(array_unique(array_map('intval', $issueIds))));
+        }
 
         $existing = $guide->steps()->get()->keyBy('id');
         $kept = [];
@@ -151,7 +167,9 @@ class TroubleshootingService
     {
         return [
             'id' => $guide->id,
-            'issue_id' => $guide->issue_id,
+            // Every issue the guide is linked to: an edit shows on all of them.
+            'issue_ids' => $guide->issues->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
+            'issues' => $guide->issues->map(fn (Issue $i) => ['id' => $i->id, 'title' => $i->title])->values()->all(),
             'title' => $guide->title,
             'steps' => $guide->steps->map(fn (TroubleshootingStep $step) => [
                 'id' => $step->id,
@@ -193,7 +211,8 @@ class TroubleshootingService
 
     /**
      * Every catalog issue that has a guide, alphabetically -- the library.
-     * Guides come as titles and counts; the issue page has the steps.
+     * Guides come as titles and counts; the issue page has the steps. A shared
+     * guide is listed under each of its issues, with the same id.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -201,7 +220,7 @@ class TroubleshootingService
     {
         return Issue::query()
             ->whereHas('troubleshootingGuides')
-            ->with(['troubleshootingGuides' => fn ($q) => $q->withCount(['steps', 'fixes', 'triedOn'])])
+            ->with(['troubleshootingGuides' => fn ($q) => $q->withCount(['steps', 'fixes', 'triedOn'])->with('issues')])
             ->orderBy('title')
             ->get()
             ->map(fn (Issue $issue) => [
@@ -211,6 +230,7 @@ class TroubleshootingService
                 'guides' => $issue->troubleshootingGuides->map(fn (TroubleshootingGuide $g) => [
                     'id' => $g->id,
                     'title' => $g->title,
+                    'issue_ids' => $g->issues->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
                     'steps_count' => (int) $g->steps_count,
                     'version' => (int) $g->version,
                     'fixed_count' => (int) $g->fixes_count,
@@ -230,7 +250,28 @@ class TroubleshootingService
      */
     public function gatingGuides(array $issueIds): Builder
     {
-        return TroubleshootingGuide::query()->whereIn('issue_id', $issueIds)->whereHas('steps');
+        return TroubleshootingGuide::query()
+            ->whereHas('issues', fn ($q) => $q->withTrashed()->whereIn('issues.id', $issueIds))
+            ->whereHas('steps');
+    }
+
+    /**
+     * The gating guides of each issue, keyed by issue id. A shared guide is
+     * listed under every one of its issues.
+     *
+     * @param  array<int, int>  $issueIds
+     * @return Collection<int, Collection<int, TroubleshootingGuide>>
+     */
+    public function gatingGuidesByIssue(array $issueIds): Collection
+    {
+        $guides = $this->gatingGuides($issueIds)->get()->keyBy('id');
+
+        return DB::table('issue_troubleshooting_guide')
+            ->whereIn('issue_id', $issueIds)
+            ->whereIn('troubleshooting_guide_id', $guides->keys()->all())
+            ->get()
+            ->groupBy(fn ($link) => (int) $link->issue_id)
+            ->map(fn ($links) => $links->map(fn ($link) => $guides->get((int) $link->troubleshooting_guide_id))->values());
     }
 
     /**
