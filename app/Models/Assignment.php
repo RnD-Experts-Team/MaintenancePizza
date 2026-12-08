@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasNotesAndAttachments;
+use App\Models\Concerns\Revisable;
 use Database\Factories\AssignmentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Assignment extends Model
 {
     /** @use HasFactory<AssignmentFactory> */
-    use HasFactory, HasNotesAndAttachments;
+    use HasFactory, HasNotesAndAttachments, Revisable;
 
     public const KINDS = ['work', 'inspection'];
 

@@ -73,6 +73,14 @@ class MaintenanceAnalyticsRequest extends FormRequest
                 'technician_ids.*' => ['integer', 'distinct', 'exists:technicians,id'],
                 'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
             ],
+            'issues' => [
+                'stores' => ['nullable', 'array'],
+                'stores.*' => ['string', 'distinct', 'exists:stores,store_number'],
+                'from' => ['required', 'date'],
+                'to' => ['required', 'date', 'after_or_equal:from'],
+                'issue_ids' => ['nullable', 'array'],
+                'issue_ids.*' => ['integer', 'distinct', 'exists:issues,id'],
+            ],
             'coverage' => [
                 'stores' => ['nullable', 'array'],
                 'stores.*' => ['string', 'distinct', 'exists:stores,store_number'],

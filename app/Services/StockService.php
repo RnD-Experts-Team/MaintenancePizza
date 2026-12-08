@@ -40,6 +40,8 @@ class StockService
     private const SCALE = 2;
 
     public const MOVEMENT_WITH = [
+        'replacedBy:id,revision_of_id',
+        'editor:id,name',
         'lines.part',
         'lines.storageLocation',
         'lines.units',
@@ -1205,6 +1207,9 @@ class StockService
             'stock_count_id' => $movement->stock_count_id,
             'reverses_stock_movement_id' => $movement->reverses_stock_movement_id,
             'mistaken' => $movement->mistaken,
+            // An edit: the movement it replaces and who edited it; on the old
+            // one, the movement that replaced it.
+            ...$movement->presentRevision(),
             'lines' => $movement->relationLoaded('lines')
                 ? $movement->lines->map(fn (StockMovementLine $l) => $this->presentMovementLine($l))->all()
                 : null,

@@ -8,9 +8,11 @@ use App\Models\AssignmentDelay;
 use App\Models\IssueApproval;
 use App\Models\IssueInfoRequest;
 use App\Models\IssueInspection;
+use App\Models\Attachment;
 use App\Models\Note;
 use App\Models\Ticket;
 use App\Models\TicketIssue;
+use App\Models\User;
 use App\Models\Warranty;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -18,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Creates and presents the polymorphic free-text notes that any entity can
@@ -74,6 +77,44 @@ class NoteService
     }
 
     /**
+     * Edit a note: the old version is marked mistaken (kept as history and
+     * left out of every list and count) and the new one takes its place --
+     * same owner, type, privacy, author and position -- naming the version it
+     * replaces and who edited it. Its files move to the new version.
+     */
+    public function edit(Note $note, string $body, User $by): Note
+    {
+        if ($note->mistaken) {
+            throw ValidationException::withMessages(['status' => 'This note was already edited.']);
+        }
+        if (trim($body) === trim($note->body)) {
+            throw ValidationException::withMessages(['body' => 'The note already says this.']);
+        }
+
+        $revision = DB::transaction(function () use ($note, $body, $by) {
+            $revision = $note->replicate(['mistaken', 'revision_of_id', 'edited_by']);
+            $revision->body = $body;
+            $revision->revision_of_id = $note->id;
+            $revision->edited_by = $by->id;
+            // Keeps its place among the notes; the edit time is when the old one was replaced.
+            $revision->created_at = $note->created_at;
+            $revision->save();
+
+            Attachment::query()
+                ->where('attachable_type', $note->getMorphClass())
+                ->where('attachable_id', $note->id)
+                ->update(['attachable_id' => $revision->id]);
+
+            $note->mistaken = true;
+            $note->save();
+
+            return $revision;
+        });
+
+        return $revision->load(['attachments.creator', 'creator', 'locker', 'editor']);
+    }
+
+    /**
      * Lock (private, MOS only) or unlock a note. Records who did it, and when.
      */
     public function setPrivacy(Note $note, bool $isPrivate): Note
@@ -107,6 +148,23 @@ class NoteService
         return $this->onTicket($ticket)->whereKey($note->id)->exists();
     }
 
+    /** A file on the ticket: on something the ticket holds, or on one of its notes. */
+    public function attachmentIsOnTicket(Attachment $attachment, Ticket $ticket): bool
+    {
+        if ($attachment->attachable_type === (new Note())->getMorphClass()) {
+            return $this->onTicket($ticket)->whereKey($attachment->attachable_id)->exists();
+        }
+
+        $holders = $this->ticketHolders($ticket);
+        foreach ($holders as $class => $ids) {
+            if ((new $class())->getMorphClass() === $attachment->attachable_type && in_array((int) $attachment->attachable_id, $ids, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -137,6 +195,37 @@ class NoteService
                 : null,
             'created_at' => $note->created_at,
             'updated_at' => $note->updated_at,
+            ...$this->presentRevision($note),
+        ];
+    }
+
+    /**
+     * An edited note: who edited it, when, and what it said before (newest
+     * first, each with who wrote that version). Nothing for a note never edited.
+     *
+     * @return array{edited_by: array{id: int, name: string}|null, edited_at: mixed, history: array<int, array<string, mixed>>}
+     */
+    private function presentRevision(Note $note): array
+    {
+        if ($note->revision_of_id === null) {
+            return ['edited_by' => null, 'edited_at' => null, 'history' => []];
+        }
+
+        $history = $note->history();
+        $names = User::query()
+            ->whereIn('id', array_filter([$note->edited_by, ...array_map(fn (Note $v) => $v->edited_by ?? $v->created_by, $history)]))
+            ->pluck('name', 'id');
+        $person = fn (?int $id) => $id !== null && $names->has($id) ? ['id' => $id, 'name' => $names[$id]] : null;
+
+        return [
+            'edited_by' => $person($note->edited_by),
+            'edited_at' => $history[0]->updated_at ?? null,
+            'history' => array_map(fn (Note $v) => [
+                'id' => $v->id,
+                'body' => $v->body,
+                'written_by' => $person($v->edited_by ?? $v->created_by),
+                'replaced_at' => $v->updated_at,
+            ], $history),
         ];
     }
 

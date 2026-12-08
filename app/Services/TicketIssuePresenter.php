@@ -60,6 +60,7 @@ class TicketIssuePresenter
     public static function with(): array
     {
         $files = fn (string $rel) => [$rel.'.attachments.creator', $rel.'.notes.creator', $rel.'.notes.locker', $rel.'.notes.attachments.creator'];
+        $revisions = fn (string $rel) => [$rel.'.replacedBy:id,revision_of_id', $rel.'.editor:id,name'];
 
         return [
             'issue' => fn ($q) => $q->withTrashed(),
@@ -86,6 +87,13 @@ class TicketIssuePresenter
             'assignments.technician',
             'assignments.creator',
             'assignments.delays.creator',
+            // Edits: who edited a record, and on a replaced one the version that replaced it.
+            ...$revisions('warranties'),
+            ...$revisions('infoRequests'),
+            ...$revisions('inspections'),
+            ...$revisions('approvals'),
+            ...$revisions('assignments'),
+            ...$revisions('assignments.delays'),
             'tripStopIssues.stop.store',
             'tripStopIssues.stop.storageLocation',
             'tripStopIssues.stop.trip.technician',
@@ -216,6 +224,7 @@ class TicketIssuePresenter
             'answered_by' => $r->answerer ? $this->user($r->answerer) : null,
             'answered_at' => $r->answered_at,
             'mistaken' => (bool) $r->mistaken,
+            ...$r->presentRevision(),
             'attachments' => $this->attachments->presentMany($r),
             'notes' => $this->notes->presentMany($r),
         ];
@@ -243,6 +252,7 @@ class TicketIssuePresenter
             'attachments' => $this->attachments->presentMany($i),
             'notes' => $this->notes->presentMany($i),
             'mistaken' => (bool) $i->mistaken,
+            ...$i->presentRevision(),
             'created_at' => $i->created_at,
         ];
     }
@@ -266,6 +276,7 @@ class TicketIssuePresenter
             'attachments' => $this->attachments->presentMany($a),
             'notes' => $this->notes->presentMany($a),
             'mistaken' => (bool) $a->mistaken,
+            ...$a->presentRevision(),
             'created_by' => $a->relationLoaded('creator') && $a->creator ? $this->user($a->creator) : null,
         ];
     }
@@ -288,6 +299,7 @@ class TicketIssuePresenter
             'mistaken' => (bool) $a->mistaken,
             'ended_at' => $a->ended_at,
             'ended_reason' => $a->ended_reason,
+            ...$a->presentRevision(),
             'delays' => $a->relationLoaded('delays')
                 ? $a->delays->sortBy('id')->map(fn (AssignmentDelay $d) => [
                     'id' => $d->id,
@@ -297,6 +309,7 @@ class TicketIssuePresenter
                     'new_time' => AssignmentService::showTime($d->new_hour),
                     'reason' => $d->reason,
                     'mistaken' => (bool) $d->mistaken,
+                    ...$d->presentRevision(),
                     'created_by' => $d->relationLoaded('creator') && $d->creator ? $this->user($d->creator) : null,
                     'created_at' => $d->created_at,
                 ])->values()->all()
@@ -450,7 +463,8 @@ class TicketIssuePresenter
 
         $latest = $issue->inspections
             ->filter(fn (IssueInspection $i) => !$i->mistaken && $i->estimated_cost !== null)
-            ->sortBy('id')
+            // When it was made, not the row id: an edited inspection keeps its created_at but gets a new id.
+            ->sortBy([['created_at', 'asc'], ['id', 'asc']])
             ->last();
 
         return $latest ? $this->money($latest->estimated_cost) : null;
@@ -464,7 +478,8 @@ class TicketIssuePresenter
 
         $latest = $issue->approvals
             ->filter(fn (IssueApproval $a) => !$a->mistaken && $a->decision->value === 'approved')
-            ->sortBy('id')
+            // When it was decided, not the row id: an edited decision keeps decided_at but gets a new id.
+            ->sortBy([['decided_at', 'asc'], ['id', 'asc']])
             ->last();
 
         return $latest ? $this->money($latest->amount) : null;
@@ -598,6 +613,7 @@ class TicketIssuePresenter
             'body' => $warranty->body,
             'expiry_date' => $warranty->expiry_date?->toDateString(),
             'mistaken' => $warranty->mistaken,
+            ...$warranty->presentRevision(),
             'attachments' => $this->attachments->presentMany($warranty),
             'notes' => $this->notes->presentMany($warranty),
             'created_by' => $warranty->created_by,
@@ -663,13 +679,13 @@ class TicketIssuePresenter
     private function timeline(TicketIssue $issue): array
     {
         $events = [];
-        $add = function ($at, string $kind, string $text, ?string $actor, iterable $files = []) use (&$events) {
+        $add = function ($at, string $kind, string $text, ?string $actor, iterable $files = [], array $extra = []) use (&$events) {
             if ($at !== null) {
                 $attachments = [];
                 foreach ($files as $file) {
                     $attachments[] = $this->attachments->present($file);
                 }
-                $events[] = ['at' => Carbon::parse($at), 'kind' => $kind, 'text' => $text, 'actor' => $actor, 'attachments' => $attachments];
+                $events[] = ['at' => Carbon::parse($at), 'kind' => $kind, 'text' => $text, 'actor' => $actor, 'attachments' => $attachments] + $extra;
             }
         };
 
@@ -762,7 +778,8 @@ class TicketIssuePresenter
             if ($n->is_private) {
                 continue;
             }
-            $add($n->created_at, 'note', 'Note: '.$n->body, $n->creator?->name, $n->attachments);
+            // The note itself rides along, so the Activity tab can edit it and show its earlier versions.
+            $add($n->created_at, 'note', 'Note: '.$n->body, $n->creator?->name, $n->attachments, ['note' => $this->notes->present($n)]);
         }
 
         // Files put straight on the issue (the store's photos when it opened

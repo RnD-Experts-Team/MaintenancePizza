@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\StockMovementType;
 use App\Models\Concerns\HasNotesAndAttachments;
+use App\Models\Concerns\Revisable;
 use Database\Factories\StockMovementFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -33,7 +34,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class StockMovement extends Model
 {
     /** @use HasFactory<StockMovementFactory> */
-    use HasFactory, HasNotesAndAttachments;
+    use HasFactory, HasNotesAndAttachments, Revisable;
 
     protected $fillable = [
         'moved_at',
@@ -48,6 +49,8 @@ class StockMovement extends Model
         'stock_count_id',
         'reverses_stock_movement_id',
         'mistaken',
+        'revision_of_id',
+        'edited_by',
     ];
 
     /**

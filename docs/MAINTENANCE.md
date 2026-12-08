@@ -274,6 +274,12 @@ Dashboard endpoints (MOS):
 - `GET trips/{trip}`, `PATCH trips/{trip}` `{planned_date?, instructions?, link_idle_hours?}`
 - `POST trips/{trip}/link` → new `trip_link`; `POST trips/{trip}/close`; `POST trips/{trip}/reopen`; `POST trips/{trip}/mistaken`
 - `POST trips/{trip}/stops` `{store_id?|other_store?, ticket_issue_ids[], purpose?}`; `POST trips/{trip}/stops/{stop}/mistaken`
+- `POST trips/{trip}/stops/{stop}/edit` — same body as adding a stop + `reason?`. Edit = the old stop is
+  marked mistaken (audited) and a new stop takes its place (same `sort_order`) with `revision_of_id` +
+  `edited_by`; the old one presents `replaced_by_id`. The arrival carries over; issues that stay keep their
+  purpose and task status; added issues start pending for `purpose`. Notes, files and the technician's
+  purchases at the stop move to the new one. 422 `status` (stop or trip already mistaken), 422 `store_id`
+  (another live visit of the trip is at that place). Audit action `edited` on the new stop.
 - `POST trips/{trip}/sessions` `{clock_in, clock_out?, using_car?, odometer_in?, odometer_out?, reason}` (specialist adds one)
 - `PATCH trips/{trip}/sessions/{session}` `{clock_in?, clock_out?, odometer_in?, odometer_out?, reason}`; `POST …/sessions/{session}/mistaken` `{reason}`
 - `POST trips/{trip}/sessions/{session}/events` `{kind, at, reason}`; `PATCH …/events/{event}` `{at, reason}`; `POST …/events/{event}/mistaken`
@@ -475,13 +481,23 @@ stock_count (line says), damaged_lost −1, undone (line says).
 `POST stock-movements` accepts used, returned, moved, opening_stock,
 damaged_lost, each with an optional `technician_id` (who did it; presented as
 `technician {id, name}`). bought only comes from a parts payment line; stock_count
-only from applying a count; undone only from `/mistaken`. `used` may carry
+only from applying a count; undone only from `/mistaken` (and `/edit`). `used` may carry
 `ticket_issue_id` (from the ticket page or storage page); serial-tracked
 parts need `serials[]` on the line (units must be in_stock at that location;
 used → installed on that issue; damaged_lost → damaged_lost; returned →
 in_stock).
 Presented movements add `type_label`, `ticket_issue`, `payment` {id,
-paid_to name}, `stock_count_id`, line `serials`.
+paid_to name}, `stock_count_id`, line `serials`, and the revision fields
+`revision_of_id`, `replaced_by_id`, `edited_by {id, name}|null`.
+
+`POST stock-movements/{m}/edit` — same body as create. Edit = the old movement
+is marked mistaken and undone (exactly as `/mistaken`) and the new version is
+recorded in its place with `revision_of_id` + `edited_by`; its notes and files
+move to the new version. → `{data: new, replaced: old}`. Only used, returned,
+moved, opening_stock, damaged_lost movements not already mistaken (422
+`status`). The advisory "only N here" check counts what the old version took
+out as there. Every sum keeps leaving the old one out, as for any mistake (the
+ledger nets it with its undo; datasets and ticket `stock_used` skip mistaken).
 
 Stock counts:
 - `GET stock-counts?storage_location_id=&status=`
@@ -507,7 +523,7 @@ Existing storage-locations, place-levels, stock-balances keep their routes.
 
 ## 6. Analytics
 
-`GET maintenance-analytics/{section}` adds sections `finances` and `coverage`.
+`GET maintenance-analytics/{section}` adds sections `finances`, `coverage` and `issues`.
 
 finances (`from`, `to` required, any range; `stores[]`, `category_id`,
 `technician_id`, `supplier_id` optional; mistaken excluded; refunds net
@@ -528,8 +544,100 @@ coverage (`stores[]`, `issue_ids[]`, `category_id` optional):
 emergency_available}, cells [{store_number, issue_id, title, technicians,
 emergency, average_rating|null, gap: technicians <= 1}], gaps (count) }`
 
+issues (`from`, `to` required, any range; `stores[]`, `issue_ids[]` optional):
+the ticket issues REPORTED in the range (created_at; deleted tickets out) and
+everything they have cost so far, paid later included -- the issue-centric
+view, where finances is the payment-date view. Cost of a ticket issue = its
+payment lines, each shared evenly between the issues it names (mistaken
+payments out, refunds net) + inspection fees no live line covers yet + parts
+used from storage on it (line cost, else the part's average cost; mistaken
+movements out). The rows are read once and summed in PHP.
+`{ range {from, to, trend_by week|month}, totals {reported, tickets, stores,
+issue_types, open, closed, cancelled, avg_days_to_close, median_days_to_close,
+cost_total, cost_per_issue|null, parts_value, parts_quantity, repeat_pairs},
+cost_by_type {labor, inspection, parts, gas, fixed, other, stock_used, total},
+by_issue [{issue_id|null (typed in), title, reported, tickets, stores, open,
+closed, cancelled, avg_days_to_close, cost {…as cost_by_type}, cost_per_report,
+parts_quantity, last_reported_at, repeat_stores [{store, count}]}],
+by_store [{store_id|null, store (number, storage location or place), reported,
+open, closed, cancelled, avg_days_to_close, cost_total, parts_value, top_issue
+{issue_id, title, count}}], matrix [{store, issue_id, title, count, cost}],
+trend [{period, reported, closed}], by_status / by_priority / by_impact /
+by_resolution [{value|null, label, count}], parts (top 25 by value) [{part_id,
+name, quantity, value, ticket_issues, issue_types, top_issue {issue_id, title}}] }`
+Days to close = closed_at − created_at of issues closed now. Money as
+2-decimal strings.
+
 summary / activity / watchlist: as today, with the new statuses.
 `GET tickets/analytics`: status breakdown uses the new statuses.
+
+## 7. Editing (revisions): notes, files, issue records, purchases
+
+A note or a file is never changed in place. **Edit** marks the old version
+`mistaken` and writes a new row in its place with `revision_of_id` (the
+version it replaces) and `edited_by` (who edited it). Replaced versions are
+left out of every query by a global scope (`Note::LIVE_SCOPE`,
+`Attachment::LIVE_SCOPE`, like soft deletes), so no list, count or "has an
+invoice" check ever sees them; only `history` reads them back.
+
+- `POST notes/{note}/edit` `{body}` — the MOS, any note.
+- `POST [stores/{store}/]tickets/{ticket}/notes/{note}/edit` `{body}` — whoever
+  may add notes on the ticket; the note must be on the ticket (404) and not
+  private (403: the MOS uses the global route).
+- The new note keeps the owner, type, privacy, author (`created_by`) and
+  `created_at` (its place in the list); its files move to it. Unchanged body →
+  422 `body`.
+- `POST attachments/{attachment}/edit` multipart `{file}` — the MOS, any file;
+  `POST [stores/{store}/]tickets/{ticket}/attachments/{attachment}/edit` —
+  whoever may add files on the ticket (a file on a private note: 403). The
+  upload goes on the same record; a before/after photo keeps its prefix.
+- A replaced version is never bound (404): only the current one can be edited.
+- Presented notes add `edited_by {id,name}|null`, `edited_at`, `history [{id,
+  body, written_by {id,name}, replaced_at}]` (newest first); files add
+  `edited_by` and `history [{id, url, original_name, mime_type, uploaded_by,
+  replaced_at}]`. Both are empty/null for a version never edited.
+
+### Editing an issue's records and technician purchases
+
+Same idea, without the global scope (these tables already had `mistaken`,
+and every read, count and sum already leaves mistaken rows out):
+`Revisable::reviseWith()` copies the row with the changes, sets
+`revision_of_id` + `edited_by`, keeps the old `created_at` (its place in the
+timeline), marks the old row mistaken and moves its notes and files. The
+issue's status NEVER moves on an edit. Already edited or mistaken → 422
+`status`; nothing changed → 422 on the first field. Presented rows add
+`revision_of_id`, `replaced_by_id`, `edited_by {id,name}|null` (info
+requests, inspections, approvals, schedules and their delays, warranties,
+technician purchases). All answer with the issue's full read except the
+purchase (the purchase).
+
+Under `[stores/{store}/]tickets/{ticket}/issues/{ticketIssue}/` (scoped like
+the workflow steps; the storeless twin for tickets at no store):
+- `info-requests/{infoRequest}/edit` `{question, answer?, answered_by_name?}` —
+  the answer only once answered (422 `answer`); answered_at stays.
+- `inspections/{inspection}/edit` `{inspection_fee?, findings?,
+  recommended_repair?, parts_needed?, estimated_cost?}` — only the fields sent
+  change; result fields only once done (422 `findings`). Its booking
+  (`assignments.issue_inspection_id`), approvals and payment lines are
+  re-pointed to the new version, so "paid" and "which quote" hold.
+- `approvals/{approval}/edit` — same body as recording one, no files; the level
+  follows the amount; decided_at stays.
+- `schedules/{assignment}/edit` `{technician_id?, date, time?, time_to?,
+  expected_completion_date?}` — the issue leaves the old trip (pending tasks
+  only, as for a move) and goes on the technician's trip for that day
+  (`trip_link` when a new trip was made); the booking's reschedules follow
+  it; an inspection booking moves its inspection's technician and time; the
+  old technician leaves the issue unless still booked on it. No reschedule is
+  written: the booking was simply wrong. An ended booking → 422.
+- `schedules/{assignment}/delays/{delay}/edit` `{reason}` — only the reason.
+
+`[stores/{store}/]tickets/{ticket}/warranties/{warranty}/edit` `{body,
+expiry_date}` — stays on the same issues (404 when not on the ticket).
+
+`POST technician-purchases/{p}/edit` — same body as create (multipart,
+`receipt[]` adds receipts; the old ones move); technician and bought_at stay
+unless sent; the trip stop follows the ticket issue. A purchase paid back by a
+live payment → 422 `status`: edit the payment instead.
 
 ## Changes 2026-11-04
 

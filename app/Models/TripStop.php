@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasNotesAndAttachments;
+use App\Models\Concerns\Revisable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class TripStop extends Model
 {
-    use HasNotesAndAttachments;
+    use HasNotesAndAttachments, Revisable;
 
     protected $fillable = [
         'trip_id',
@@ -29,6 +30,8 @@ class TripStop extends Model
         'not_done_reason',
         'sort_order',
         'mistaken',
+        'revision_of_id',
+        'edited_by',
     ];
 
     /**

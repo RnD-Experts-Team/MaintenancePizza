@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HidesReplacedRevisions;
 use Database\Factories\AttachmentFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,7 +17,9 @@ class Attachment extends Model
     // Soft deletes so a replaced attachment row survives alongside its file,
     // keeping historical revision snapshots resolvable. attachments:prune is
     // the only thing that ever unlinks a file.
-    use HasFactory, SoftDeletes;
+    use HasFactory, HidesReplacedRevisions, SoftDeletes;
+
+    protected $casts = ['mistaken' => 'boolean'];
 
     // created_by is fillable because AttachmentService::store() creates
     // through the relation; without it the author was silently dropped.

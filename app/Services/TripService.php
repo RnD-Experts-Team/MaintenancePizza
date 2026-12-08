@@ -737,6 +737,51 @@ class TripService
      */
     public function addStop(Trip $trip, array $data, ?User $by, string $field = ''): TripStop
     {
+        [$storeId, $storageId, $other, $issues] = $this->placeFor($data, $field);
+        $purpose = $data['purpose'] ?? 'work';
+
+        return DB::transaction(function () use ($trip, $storeId, $storageId, $other, $issues, $purpose, $by) {
+            $query = TripStop::query()->where('trip_id', $trip->id)->where('mistaken', false);
+            $this->wherePlace($query, $storeId, $storageId, $other);
+
+            $stop = $query->orderBy('id')->first();
+            $created = $stop === null;
+
+            $stop ??= TripStop::query()->create([
+                'trip_id' => $trip->id,
+                ...$this->placeColumns($storeId, $storageId, $other),
+                'status' => 'planned',
+                'sort_order' => (int) TripStop::query()->where('trip_id', $trip->id)->max('sort_order') + 1,
+            ]);
+
+            foreach ($issues as $issue) {
+                $this->attachIssue($stop, $issue, $purpose);
+            }
+
+            if ($by !== null) {
+                $this->audit($trip, 'stop', $stop->id, $created ? 'created' : 'updated', null, [
+                    'store_id' => $stop->store_id,
+                    'storage_location_id' => $stop->storage_location_id,
+                    'other_store' => $stop->other_store,
+                    'ticket_issue_ids' => $issues->pluck('id')->all(),
+                    'purpose' => $purpose,
+                ], null, $by);
+            }
+
+            return $stop->refresh();
+        });
+    }
+
+    /**
+     * Where a stop is and the ticket issues to do there, checked: the place
+     * from store_id / storage_location_id / other_store, or from the issues'
+     * ticket when none is given; every issue must be at that place.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{0: int|null, 1: int|null, 2: string|null, 3: Collection<int, TicketIssue>}
+     */
+    private function placeFor(array $data, string $field = ''): array
+    {
         $prefix = $field === '' ? '' : "{$field}.";
         $issues = TicketIssue::query()
             ->with(['ticket' => fn ($q) => $q->withTrashed()])
@@ -771,37 +816,80 @@ class TripService
             }
         }
 
+        return [$storeId, $storageId, $other, $issues];
+    }
+
+    /**
+     * Edit a stop: the old one is marked mistaken and a new stop takes its
+     * place (same position on the trip), naming the stop it replaces and who
+     * edited it. Same body as adding a stop. What already happened carries
+     * over: the arrival, and each issue that stays keeps its purpose and how
+     * its task went; an issue added starts pending for `purpose`. The stop's
+     * notes, files and the technician's purchases there move to the new stop.
+     *
+     * @param  array{store_id?: int|null, storage_location_id?: int|null, other_store?: string|null, ticket_issue_ids?: array<int, int>, purpose?: string|null}  $data
+     */
+    public function editStop(TripStop $stop, array $data, ?string $reason, User $by): TripStop
+    {
+        if ($stop->mistaken) {
+            $this->refuse('status', 'This visit was already edited or marked as a mistake.');
+        }
+        $trip = $stop->trip;
+        if ($trip->mistaken) {
+            $this->refuse('status', 'This trip was marked as a mistake.');
+        }
+
+        [$storeId, $storageId, $other, $issues] = $this->placeFor($data);
         $purpose = $data['purpose'] ?? 'work';
 
-        return DB::transaction(function () use ($trip, $storeId, $storageId, $other, $issues, $purpose, $by) {
-            $query = TripStop::query()->where('trip_id', $trip->id)->where('mistaken', false);
-            $this->wherePlace($query, $storeId, $storageId, $other);
+        $elsewhere = TripStop::query()->where('trip_id', $trip->id)->where('mistaken', false)->whereKeyNot($stop->id);
+        $this->wherePlace($elsewhere, $storeId, $storageId, $other);
+        if ($elsewhere->exists()) {
+            $this->refuse('store_id', 'This trip already has a visit there: add the issues to that visit instead.');
+        }
 
-            $stop = $query->orderBy('id')->first();
-            $created = $stop === null;
+        return DB::transaction(function () use ($stop, $trip, $storeId, $storageId, $other, $issues, $purpose, $reason, $by) {
+            $before = $this->snapStop($stop);
+            $stop->mistaken = true;
+            $stop->save();
+            $this->audit($trip, 'stop', $stop->id, 'mistaken', $before, $this->snapStop($stop), $reason ?? 'Edited.', $by);
 
-            $stop ??= TripStop::query()->create([
+            $revision = TripStop::query()->create([
                 'trip_id' => $trip->id,
                 ...$this->placeColumns($storeId, $storageId, $other),
-                'status' => 'planned',
-                'sort_order' => (int) TripStop::query()->where('trip_id', $trip->id)->max('sort_order') + 1,
+                'status' => $stop->status,
+                'arrived_at' => $stop->arrived_at,
+                'left_at' => $stop->left_at,
+                'arrival_odometer' => $stop->arrival_odometer,
+                'not_done_reason' => $stop->not_done_reason,
+                'sort_order' => $stop->sort_order,
+                'revision_of_id' => $stop->id,
+                'edited_by' => $by->id,
             ]);
 
+            $kept = $stop->stopIssues()->get()->keyBy('ticket_issue_id');
             foreach ($issues as $issue) {
-                $this->attachIssue($stop, $issue, $purpose);
+                $old = $kept->get($issue->id);
+                TripStopIssue::query()->create([
+                    'trip_stop_id' => $revision->id,
+                    'ticket_issue_id' => $issue->id,
+                    'purpose' => $old?->purpose ?? $purpose,
+                    'task_status' => $old?->task_status ?? 'pending',
+                    'done_at' => $old?->done_at,
+                    'not_done_reason' => $old?->not_done_reason,
+                ]);
             }
 
-            if ($by !== null) {
-                $this->audit($trip, 'stop', $stop->id, $created ? 'created' : 'updated', null, [
-                    'store_id' => $stop->store_id,
-                    'storage_location_id' => $stop->storage_location_id,
-                    'other_store' => $stop->other_store,
-                    'ticket_issue_ids' => $issues->pluck('id')->all(),
-                    'purpose' => $purpose,
-                ], null, $by);
-            }
+            $stop->moveNotesAndAttachmentsTo($revision);
+            $stop->purchases()->update(['trip_stop_id' => $revision->id]);
 
-            return $stop->refresh();
+            $this->audit($trip, 'stop', $revision->id, 'edited', $before, [
+                ...$this->snapStop($revision),
+                'ticket_issue_ids' => $issues->pluck('id')->all(),
+                'revision_of_id' => $stop->id,
+            ], $reason, $by);
+
+            return $revision->refresh();
         });
     }
 

@@ -36,6 +36,8 @@ class TripPresenter
         'technician',
         'stops.store',
         'stops.storageLocation',
+        'stops.replacedBy:id,revision_of_id',
+        'stops.editor:id,name',
         'stops.attachments.creator',
         'stops.notes.creator',
         'stops.notes.attachments.creator',
@@ -163,6 +165,9 @@ class TripPresenter
             'not_done_reason' => $stop->not_done_reason,
             'sort_order' => $stop->sort_order,
             'mistaken' => (bool) $stop->mistaken,
+            // An edit: the stop it replaces and who edited it; on the old one,
+            // the stop that replaced it.
+            ...($public ? [] : $stop->presentRevision()),
             'attachments' => $this->attachments->presentMany($stop),
             'notes' => $this->presentNotes($stop, $public),
             'issues' => $stop->stopIssues
