@@ -7440,8 +7440,42 @@
                             "type": "string",
                             "nullable": true
                           },
-                          "troubleshooting": {
-                            "$ref": "#/components/schemas/TroubleshootingGuide"
+                          "guides": {
+                            "type": "array",
+                            "description": "Titles and counts; the issue page has the steps. A shared guide is listed under each of its issues, with the same id.",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "integer"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "issue_ids": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "integer"
+                                  }
+                                },
+                                "steps_count": {
+                                  "type": "integer"
+                                },
+                                "version": {
+                                  "type": "integer"
+                                },
+                                "fixed_count": {
+                                  "type": "integer"
+                                },
+                                "not_fixed_count": {
+                                  "type": "integer"
+                                },
+                                "updated_at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -46337,13 +46371,31 @@
       },
       "TroubleshootingGuide": {
         "type": "object",
-        "description": "What to try for one specific problem with a catalog issue. An issue can have several.",
+        "description": "What to try for one specific problem. An issue can have several, and one guide can be linked to several issues: it is one guide, so an edit shows on all of them.",
         "properties": {
           "id": {
             "type": "integer"
           },
-          "issue_id": {
-            "type": "integer"
+          "issue_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Every issue the guide is linked to, by issue title."
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "title": {
             "type": "string",
@@ -46599,6 +46651,14 @@
             "type": "string",
             "nullable": true,
             "description": "http(s) only"
+          },
+          "issue_ids": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "integer"
+            },
+            "description": "Issues to link the guide to (live issues, no repeats). POST: other issues besides the one in the URL. PUT: the whole new list, at least one -- leave it out to keep the links as they are."
           }
         }
       },

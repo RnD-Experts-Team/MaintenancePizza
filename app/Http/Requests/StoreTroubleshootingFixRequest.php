@@ -39,7 +39,7 @@ class StoreTroubleshootingFixRequest extends FormRequest
 
             $belongs = TroubleshootingGuide::query()
                 ->whereKey((int) $this->input('troubleshooting_guide_id'))
-                ->where('issue_id', (int) $this->input('issue_id'))
+                ->whereHas('issues', fn ($q) => $q->whereKey((int) $this->input('issue_id')))
                 ->exists();
 
             if (!$belongs) {

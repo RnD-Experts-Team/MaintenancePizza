@@ -307,6 +307,104 @@ class TroubleshootingTest extends TestCase
             ->assertJsonPath('data.guides.0.fixed_count', 1);
     }
 
+    public function test_one_guide_is_shared_by_several_issues_and_edited_once(): void
+    {
+        $sink = Issue::factory()->create(['title' => 'Sink']);
+        $leak = Issue::factory()->create(['title' => 'Leakage']);
+
+        $guide = $this->postJson("/api/issues/{$sink->id}/troubleshooting-guides", [
+            'title' => 'Major leak',
+            'steps' => $this->steps(['Close the valve']),
+            'issue_ids' => [$leak->id],
+        ], $this->headers())->assertCreated()->json('data');
+
+        $this->assertSame([$leak->id, $sink->id], $guide['issue_ids'], 'linked to both, by title');
+        $this->assertSame(['Leakage', 'Sink'], array_column($guide['issues'], 'title'));
+
+        // One edit, seen from both issues.
+        $this->putJson("/api/troubleshooting-guides/{$guide['id']}", [
+            'title' => 'Major leak',
+            'steps' => $this->steps(['Close the valve', 'Call maintenance']),
+        ], $this->headers())->assertOk()->assertJsonPath('data.issue_ids', [$leak->id, $sink->id]);
+
+        foreach ([$sink, $leak] as $issue) {
+            $page = $this->getJson("/api/issues/{$issue->id}/troubleshooting", $this->headers())->assertOk()->json('data');
+            $this->assertSame($guide['id'], $page['guides'][0]['id']);
+            $this->assertSame(['Close the valve', 'Call maintenance'], array_column($page['guides'][0]['steps'], 'body'));
+            $this->assertSame(2, $page['guides'][0]['version']);
+        }
+
+        $library = collect($this->getJson('/api/troubleshooting-guides', $this->headers())->json('data'))->keyBy('title');
+        $this->assertSame($guide['id'], $library['Sink']['guides'][0]['id']);
+        $this->assertSame($guide['id'], $library['Leakage']['guides'][0]['id']);
+        $this->assertSame([$leak->id, $sink->id], $library['Sink']['guides'][0]['issue_ids']);
+
+        // Deleting it takes it off every issue.
+        $this->deleteJson("/api/troubleshooting-guides/{$guide['id']}", [], $this->headers())->assertNoContent();
+        $this->getJson("/api/issues/{$leak->id}/troubleshooting", $this->headers())->assertJsonCount(0, 'data.guides');
+    }
+
+    public function test_a_guide_is_relinked_but_never_left_on_no_issue(): void
+    {
+        $sink = Issue::factory()->create(['title' => 'Sink']);
+        $gone = Issue::factory()->create(['title' => 'Old']);
+        $gone->delete();
+        $guide = $this->addGuide();
+        $put = fn (array $ids) => $this->putJson("/api/troubleshooting-guides/{$guide['id']}", [
+            'title' => "Won't heat",
+            'steps' => $this->steps(['Check the breaker']),
+            'issue_ids' => $ids,
+        ], $this->headers());
+
+        // Moved from the oven to the sink.
+        $put([$sink->id])->assertOk()->assertJsonPath('data.issue_ids', [$sink->id]);
+        $this->getJson("/api/issues/{$this->oven->id}/troubleshooting", $this->headers())->assertJsonCount(0, 'data.guides');
+        $this->getJson("/api/issues/{$sink->id}/troubleshooting", $this->headers())->assertJsonCount(1, 'data.guides');
+
+        $put([])->assertUnprocessable()->assertJsonValidationErrors('issue_ids');
+        $put([$gone->id])->assertUnprocessable()->assertJsonValidationErrors('issue_ids.0');
+        $put([999999])->assertUnprocessable()->assertJsonValidationErrors('issue_ids.0');
+        $put([$sink->id, $sink->id])->assertUnprocessable()->assertJsonValidationErrors('issue_ids.0');
+
+        // Leaving issue_ids out keeps the links.
+        $this->editGuide($guide['id'], ['Something else']);
+        $this->getJson("/api/issues/{$sink->id}/troubleshooting", $this->headers())->assertJsonPath('data.guides.0.steps.0.body', 'Something else');
+    }
+
+    public function test_a_shared_guide_gates_and_can_be_named_on_each_of_its_issues(): void
+    {
+        $sink = Issue::factory()->create(['title' => 'Sink']);
+        $guide = $this->postJson("/api/issues/{$this->oven->id}/troubleshooting-guides", [
+            'title' => 'No power',
+            'steps' => $this->steps(['Check the breaker']),
+            'issue_ids' => [$sink->id],
+        ], $this->headers())->assertCreated()->json('data');
+
+        $ticket = fn (array $line) => $this->postJson("/api/stores/{$this->store->store_number}/tickets", [
+            'issues' => [array_merge(['issue_id' => $sink->id, 'priority' => 'high', 'description' => 'Dead'], $line)],
+        ], $this->headers());
+
+        $ticket([])->assertUnprocessable()->assertJsonValidationErrors('issues.0.troubleshooting');
+        $ticket(['troubleshooting' => 'tried', 'troubleshooting_guide_id' => $guide['id'], 'troubleshooting_version' => 1])->assertCreated();
+
+        $this->postJson("/api/stores/{$this->store->store_number}/troubleshooting-fixes", [
+            'issue_id' => $sink->id,
+            'troubleshooting_guide_id' => $guide['id'],
+        ], $this->headers())->assertCreated();
+        $this->postJson("/api/stores/{$this->store->store_number}/troubleshooting-fixes", [
+            'issue_id' => $this->oven->id,
+            'troubleshooting_guide_id' => $guide['id'],
+        ], $this->headers())->assertCreated();
+
+        // How the guide has gone counts every issue it is on.
+        $this->getJson("/api/issues/{$this->oven->id}/troubleshooting", $this->headers())
+            ->assertJsonPath('data.guides.0.fixed_count', 2)
+            ->assertJsonPath('data.guides.0.not_fixed_count', 1);
+
+        $this->getJson('/api/issues?per_page=100', $this->headers())
+            ->assertOk()->assertJsonPath('data.0.troubleshooting_guides_count', 1)->assertJsonPath('data.1.troubleshooting_guides_count', 1);
+    }
+
     public function test_a_fix_names_only_a_guide_of_that_issue(): void
     {
         $foreign = $this->addGuide('Other', ['x'], Issue::factory()->create());
