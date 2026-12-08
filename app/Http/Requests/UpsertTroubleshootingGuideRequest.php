@@ -6,11 +6,14 @@ use App\Models\TroubleshootingGuide;
 use App\Models\TroubleshootingStep;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
- * POST /api/issues/{issue}/troubleshooting-guides -- a new guide.
- * PUT  /api/troubleshooting-guides/{guide}         -- the whole guide, replaced.
+ * POST /api/issues/{issue}/troubleshooting-guides -- a new guide, on that issue
+ *                                                    and any `issue_ids` too.
+ * PUT  /api/troubleshooting-guides/{guide}         -- the whole guide, replaced;
+ *                                                    `issue_ids` relinks it.
  */
 class UpsertTroubleshootingGuideRequest extends FormRequest
 {
@@ -36,6 +39,12 @@ class UpsertTroubleshootingGuideRequest extends FormRequest
             'steps.*.body' => ['nullable', 'string', 'max:1000'],
             // A video, a PDF manual, a vendor page.
             'link_url' => ['nullable', 'url:http,https', 'max:2048'],
+            // The issues the guide is linked to -- it is one guide, so an edit
+            // shows on all of them. On POST: other issues besides the one in
+            // the URL. On PUT: the whole new list (leave it out to keep the
+            // links as they are); a guide stays on at least one issue.
+            'issue_ids' => ['sometimes', 'array', $this->isMethod('POST') ? 'min:0' : 'min:1', 'max:100'],
+            'issue_ids.*' => ['integer', 'distinct', Rule::exists('issues', 'id')->whereNull('deleted_at')],
         ];
     }
 

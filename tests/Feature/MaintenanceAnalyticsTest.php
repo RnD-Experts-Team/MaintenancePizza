@@ -198,7 +198,8 @@ class MaintenanceAnalyticsTest extends TestCase
 
     public function test_problems_fixed_by_troubleshooting_are_counted_and_listed(): void
     {
-        $guide = TroubleshootingGuide::query()->create(['issue_id' => $this->oven->id, 'title' => "Won't heat"]);
+        $guide = TroubleshootingGuide::query()->create(['title' => "Won't heat"]);
+        $guide->issues()->attach($this->oven->id);
         $other = Store::factory()->create(['store_number' => '03795-00002']);
 
         $fix = function (string $at, Store $store, ?TroubleshootingGuide $guide) {
