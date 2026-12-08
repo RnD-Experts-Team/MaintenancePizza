@@ -197,6 +197,94 @@ class AssignmentService
     }
 
     /**
+     * Edit a booking (docs/MAINTENANCE.md §7): the old one is marked mistaken
+     * and a new one takes its place -- technician, day, hours, expected
+     * completion -- naming the one it replaces and who edited it. Its issues
+     * leave the old trip (pending tasks only) and go on the technician's trip
+     * for the day, its reschedules follow it, and an inspection booking moves
+     * its inspection's technician and time with it. The issue's status does
+     * not change. Unlike a move, no reschedule is written: the booking was
+     * simply wrong.
+     *
+     * @param  array{technician_id?: int|null, date: string, time?: string|null, time_to?: string|null, expected_completion_date?: string|null}  $data
+     * @return array{assignment: Assignment, trip: Trip|null, token: string|null}
+     */
+    public function edit(TicketIssue $issue, Assignment $assignment, array $data, User $by): array
+    {
+        return DB::transaction(function () use ($issue, $assignment, $data, $by) {
+            $this->workflow->lock($issue);
+
+            if ($assignment->mistaken) {
+                $this->workflow->refuse('This booking was already edited or marked as a mistake.');
+            }
+            if ($assignment->ended_at !== null) {
+                $this->workflow->refuse('This booking ended when the issue was finished. Book the work again instead.');
+            }
+
+            $technician = Technician::query()->findOrFail($data['technician_id'] ?? $assignment->technician_id);
+            $newDate = Carbon::parse($data['date'])->toDateString();
+            $changes = [
+                'technician_id' => $technician->id,
+                'assigned_date' => $newDate,
+                'assigned_hour' => self::time($data['time'] ?? null),
+                'assigned_hour_to' => self::time($data['time_to'] ?? null),
+                'expected_completion_date' => empty($data['expected_completion_date']) ? null : Carbon::parse($data['expected_completion_date'])->toDateString(),
+            ];
+            if (! (clone $assignment)->forceFill($changes)->isDirty(array_keys($changes))) {
+                $this->workflow->refuse('Nothing was changed.', 'date');
+            }
+
+            $kind = $assignment->kind ?? 'work';
+            $oldTechnicianId = $assignment->technician_id;
+            $moves = $technician->id !== $oldTechnicianId || $newDate !== $assignment->assigned_date?->toDateString();
+            $onIt = $assignment->ticketIssues()->get();
+
+            $revision = $assignment->reviseWith($changes, $by);
+            $revision->ticketIssues()->attach($onIt->pluck('id')->all());
+
+            $trip = $assignment->trip;
+            $token = null;
+            if ($moves) {
+                foreach ($onIt as $each) {
+                    if ($assignment->trip_id !== null) {
+                        $this->leaveTrip($assignment->trip_id, $each, $kind);
+                    }
+                    $scheduled = $this->trips->scheduleIssue($each, $technician, $newDate, $changes['assigned_hour'], $kind, null, $by);
+                    $trip = $scheduled['trip'];
+                    $token ??= $scheduled['token'];
+                }
+            }
+            $revision->trip_id = $trip?->id;
+            $revision->save();
+
+            AssignmentDelay::query()->where('assignment_id', $assignment->id)->update(['assignment_id' => $revision->id]);
+
+            foreach ($onIt as $each) {
+                $each->technicians()->syncWithoutDetaching([$technician->id => ['created_by' => $by->id]]);
+                $stillBooked = $oldTechnicianId === $technician->id || $each->assignments()
+                    ->where('assignments.technician_id', $oldTechnicianId)
+                    ->where('assignments.mistaken', false)
+                    ->whereNull('assignments.ended_at')
+                    ->exists();
+                if (! $stillBooked && $oldTechnicianId !== null) {
+                    $each->technicians()->detach($oldTechnicianId);
+                }
+            }
+
+            if ($kind === 'inspection' && $revision->issue_inspection_id !== null) {
+                IssueInspection::query()->whereKey($revision->issue_inspection_id)->update([
+                    'technician_id' => $technician->id,
+                    'scheduled_date' => $newDate,
+                    'scheduled_time' => $changes['assigned_hour'],
+                    'scheduled_time_to' => $changes['assigned_hour_to'],
+                ]);
+            }
+
+            return ['assignment' => $revision, 'trip' => $trip, 'token' => $token];
+        });
+    }
+
+    /**
      * Take the issue off a trip for one purpose, while its task there is
      * still pending (TripService::removePendingTask: an empty stop nobody
      * went to goes too, and so does a trip left empty that was never used).

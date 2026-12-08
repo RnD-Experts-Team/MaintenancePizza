@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasNotesAndAttachments;
+use App\Models\Concerns\Revisable;
 use Database\Factories\WarrantyFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Warranty extends Model
 {
     /** @use HasFactory<WarrantyFactory> */
-    use HasFactory, HasNotesAndAttachments;
+    use HasFactory, HasNotesAndAttachments, Revisable;
 
     protected $fillable = ['body', 'expiry_date', 'mistaken'];
 

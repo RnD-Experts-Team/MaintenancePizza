@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasNotesAndAttachments;
+use App\Models\Concerns\Revisable;
 use Database\Factories\AssignmentDelayFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class AssignmentDelay extends Model
 {
     /** @use HasFactory<AssignmentDelayFactory> */
-    use HasFactory, HasNotesAndAttachments;
+    use HasFactory, HasNotesAndAttachments, Revisable;
 
     protected $fillable = [
         'assignment_id',

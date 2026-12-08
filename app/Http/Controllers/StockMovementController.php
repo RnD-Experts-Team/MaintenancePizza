@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\StockMovementType;
+use App\Http\Requests\EditStockMovementRequest;
 use App\Http\Requests\StoreStockMovementRequest;
 use App\Models\StockMovement;
 use App\Services\AttachmentService;
@@ -11,6 +12,7 @@ use App\Services\StockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class StockMovementController extends Controller
 {
@@ -46,39 +48,90 @@ class StockMovementController extends Controller
      */
     public function store(StoreStockMovementRequest $request): JsonResponse
     {
+        $movement = DB::transaction(fn () => $this->write($request));
+
+        return response()->json(['data' => $this->stock->presentMovement($this->load($movement))], 201);
+    }
+
+    /**
+     * Edit a movement recorded by hand: the old one is marked mistaken (its
+     * equal-and-opposite undo is written, exactly as for "mistaken") and the
+     * new version is recorded in its place, naming the one it replaces and
+     * who edited it. Its notes and files move to the new version. Same body
+     * as create.
+     */
+    public function edit(EditStockMovementRequest $request, StockMovement $stockMovement): JsonResponse
+    {
+        if ($stockMovement->mistaken) {
+            throw ValidationException::withMessages([
+                'status' => 'This movement was already edited or marked as a mistake.',
+            ]);
+        }
+        if (! in_array($stockMovement->type, StockMovementType::manual(), true)) {
+            throw ValidationException::withMessages([
+                'status' => match ($stockMovement->type) {
+                    StockMovementType::Bought => 'These parts were bought on a payment: edit that payment instead.',
+                    StockMovementType::StockCount => 'This is a stock count correction: count again instead.',
+                    default => 'This movement cannot be edited.',
+                },
+            ]);
+        }
+
+        $revision = DB::transaction(function () use ($request, $stockMovement) {
+            $this->stock->reverse($stockMovement);
+
+            $revision = $this->write($request, [
+                'revision_of_id' => $stockMovement->id,
+                'edited_by' => $request->user()?->getKey(),
+            ]);
+            $stockMovement->moveNotesAndAttachmentsTo($revision);
+
+            return $revision;
+        });
+
+        return response()->json([
+            'data' => $this->stock->presentMovement($this->load($revision->refresh())),
+            'replaced' => $this->stock->presentMovement($this->load($stockMovement->refresh())),
+        ]);
+    }
+
+    /**
+     * Record the movement in the request, with its files and notes.
+     *
+     * @param  array<string, mixed>  $extra  more header columns (an edit's revision fields)
+     */
+    private function write(StoreStockMovementRequest $request, array $extra = []): StockMovement
+    {
         $data = $request->validated();
         $type = StockMovementType::from($data['type']);
 
-        $movement = DB::transaction(function () use ($request, $data, $type) {
-            $movement = $this->stock->record(
-                [
-                    'moved_at' => $data['moved_at'],
-                    'type' => $type,
-                    'storage_location_id' => $data['storage_location_id'] ?? null,
-                    'paid_by' => $data['paid_by'] ?? null,
-                    'paid_by_technician_id' => $data['paid_by_technician_id'] ?? null,
-                    'technician_id' => $data['technician_id'] ?? null,
-                    'ticket_issue_id' => $type === StockMovementType::Used ? ($data['ticket_issue_id'] ?? null) : null,
-                    'body' => $data['body'] ?? null,
-                ],
-                array_map(fn (array $line) => $line + ['direction' => $type->defaultDirection()], $data['lines']),
+        $movement = $this->stock->record(
+            [
+                'moved_at' => $data['moved_at'],
+                'type' => $type,
+                'storage_location_id' => $data['storage_location_id'] ?? null,
+                'paid_by' => $data['paid_by'] ?? null,
+                'paid_by_technician_id' => $data['paid_by_technician_id'] ?? null,
+                'technician_id' => $data['technician_id'] ?? null,
+                'ticket_issue_id' => $type === StockMovementType::Used ? ($data['ticket_issue_id'] ?? null) : null,
+                'body' => $data['body'] ?? null,
+                ...$extra,
+            ],
+            array_map(fn (array $line) => $line + ['direction' => $type->defaultDirection()], $data['lines']),
+        );
+
+        $this->attachments->store($movement, (array) $request->file('files', []));
+
+        foreach ($data['notes'] ?? [] as $i => $note) {
+            $this->notes->store(
+                $movement,
+                $note['body'],
+                $note['type'] ?? null,
+                (array) $request->file("notes.{$i}.files", []),
             );
+        }
 
-            $this->attachments->store($movement, (array) $request->file('files', []));
-
-            foreach ($data['notes'] ?? [] as $i => $note) {
-                $this->notes->store(
-                    $movement,
-                    $note['body'],
-                    $note['type'] ?? null,
-                    (array) $request->file("notes.{$i}.files", []),
-                );
-            }
-
-            return $movement;
-        });
-
-        return response()->json(['data' => $this->stock->presentMovement($this->load($movement))], 201);
+        return $movement;
     }
 
     public function show(StockMovement $stockMovement): JsonResponse
@@ -95,7 +148,7 @@ class StockMovementController extends Controller
         // Parts bought on a payment are undone with the payment (edit it or
         // mark it mistaken), so the payment and the shelf never disagree.
         if ($stockMovement->type === StockMovementType::Bought && $stockMovement->payment_line_id !== null && ! $stockMovement->mistaken) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
+            throw ValidationException::withMessages([
                 'status' => 'These parts were bought on a payment: edit that payment or mark it mistaken instead.',
             ]);
         }

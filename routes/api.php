@@ -8,6 +8,7 @@ use App\Http\Controllers\IssueHistoryController;
 use App\Http\Controllers\IssueInfoRequestController;
 use App\Http\Controllers\IssueInspectionController;
 use App\Http\Controllers\IssueScheduleController;
+use App\Http\Controllers\IssueRecordEditController;
 use App\Http\Controllers\IssueWorkflowController;
 use App\Http\Controllers\MaintenanceAnalyticsController;
 use App\Http\Controllers\MaintenanceReportsController;
@@ -15,6 +16,7 @@ use App\Http\Controllers\MaintenanceSettingController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\PartUnitController;
 use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\RevisionController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\PublicTripController;
 use App\Http\Controllers\ReportDatasetController;
@@ -198,6 +200,8 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
     Route::post('stock-movements', [StockMovementController::class, 'store'])->name('stock-movements.store');
     Route::get('stock-movements/{stockMovement}', [StockMovementController::class, 'show'])->name('stock-movements.show');
     Route::post('stock-movements/{stockMovement}/mistaken', [StockMovementController::class, 'mistaken'])->name('stock-movements.mistaken');
+    // Edit = mark the old one mistaken + record the new version (it names the one it replaces).
+    Route::post('stock-movements/{stockMovement}/edit', [StockMovementController::class, 'edit'])->name('stock-movements.edit');
     Route::post('stock-movements/{stockMovement}/notes', [NoteController::class, 'stockMovement'])->middleware('throttle:api-upload')->name('stock-movements.notes');
     Route::post('stock-movements/{stockMovement}/attachments', [AttachmentController::class, 'stockMovement'])->middleware('throttle:api-upload')->name('stock-movements.attachments');
 
@@ -255,6 +259,7 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
 
         Route::post('stops', [TripController::class, 'stopsStore'])->name('trips.stops.store');
         Route::post('stops/{stop}/mistaken', [TripController::class, 'stopsMistaken'])->name('trips.stops.mistaken');
+        Route::post('stops/{stop}/edit', [TripController::class, 'stopsEdit'])->name('trips.stops.edit');
 
         Route::post('sessions', [TripSessionController::class, 'store'])->name('trips.sessions.store');
         Route::patch('sessions/{session}', [TripSessionController::class, 'update'])->name('trips.sessions.update');
@@ -271,6 +276,8 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
     Route::get('technician-purchases', [TechnicianPurchaseController::class, 'index'])->name('technician-purchases.index');
     Route::post('technician-purchases', [TechnicianPurchaseController::class, 'store'])->name('technician-purchases.store');
     Route::post('technician-purchases/{technicianPurchase}/mistaken', [TechnicianPurchaseController::class, 'mistaken'])->name('technician-purchases.mistaken');
+    // Edit = the old one kept, marked mistaken; refused once paid back (edit the payment).
+    Route::post('technician-purchases/{technicianPurchase}/edit', [TechnicianPurchaseController::class, 'edit'])->middleware('throttle:api-upload')->name('technician-purchases.edit');
 
     /*
     |--------------------------------------------------------------------------
@@ -285,6 +292,9 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
     Route::post('payments/{payment}/mistaken', [PaymentController::class, 'mistaken'])->name('payments.mistaken');
     // Money that came back for a payment; undone by marking the refund mistaken (the route above).
     Route::post('payments/{payment}/refunds', [PaymentController::class, 'refund'])->name('payments.refunds.store');
+    // Edit any note / replace any file (the MOS): the old version is kept, marked mistaken.
+    Route::post('notes/{note}/edit', [RevisionController::class, 'note'])->name('notes.edit');
+    Route::post('attachments/{attachment}/edit', [RevisionController::class, 'attachment'])->middleware('throttle:api-upload')->name('attachments.edit');
     Route::post('payments/{payment}/notes', [PaymentController::class, 'notesStore'])->middleware('throttle:api-upload')->name('payments.notes');
     Route::post('payments/{payment}/attachments', [PaymentController::class, 'attachmentsStore'])->middleware('throttle:api-upload')->name('payments.attachments');
 
@@ -326,7 +336,7 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
 
     // The analytics page: one or many stores, a range of instants.
     Route::get('maintenance-analytics/{section}', MaintenanceAnalyticsController::class)
-        ->whereIn('section', ['summary', 'activity', 'watchlist', 'finances', 'coverage'])
+        ->whereIn('section', ['summary', 'activity', 'watchlist', 'finances', 'coverage', 'issues'])
         ->name('maintenance-analytics.show');
     // The weekly reports in one answer: weekly, pending, technical issues,
     // status and payments, for start_date..end_date. Read by Excel (Power
@@ -394,15 +404,21 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
 
             Route::post('issues/{ticketIssue}/info-requests', [IssueInfoRequestController::class, 'store'])->name('tickets.issues.info-requests.store');
             Route::post('issues/{ticketIssue}/info-requests/{infoRequest}/answer', [IssueInfoRequestController::class, 'answer'])->name('tickets.issues.info-requests.answer');
+            // Edits (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken.
+            Route::post('issues/{ticketIssue}/info-requests/{infoRequest}/edit', [IssueRecordEditController::class, 'infoRequest'])->name('tickets.issues.info-requests.edit');
 
             Route::post('issues/{ticketIssue}/inspections', [IssueInspectionController::class, 'store'])->name('tickets.issues.inspections.store');
             Route::post('issues/{ticketIssue}/inspections/{inspection}/result', [IssueInspectionController::class, 'result'])->name('tickets.issues.inspections.result');
+            Route::post('issues/{ticketIssue}/inspections/{inspection}/edit', [IssueRecordEditController::class, 'inspection'])->name('tickets.issues.inspections.edit');
 
             Route::post('issues/{ticketIssue}/approval-request', [IssueApprovalController::class, 'ask'])->name('tickets.issues.approval-request');
             Route::post('issues/{ticketIssue}/approvals', [IssueApprovalController::class, 'store'])->name('tickets.issues.approvals.store');
+            Route::post('issues/{ticketIssue}/approvals/{approval}/edit', [IssueRecordEditController::class, 'approval'])->name('tickets.issues.approvals.edit');
 
             Route::post('issues/{ticketIssue}/schedule', [IssueScheduleController::class, 'store'])->name('tickets.issues.schedule');
             Route::post('issues/{ticketIssue}/schedules/{assignment}/move', [IssueScheduleController::class, 'move'])->name('tickets.issues.schedules.move');
+            Route::post('issues/{ticketIssue}/schedules/{assignment}/edit', [IssueRecordEditController::class, 'schedule'])->name('tickets.issues.schedules.edit');
+            Route::post('issues/{ticketIssue}/schedules/{assignment}/delays/{delay}/edit', [IssueRecordEditController::class, 'delay'])->name('tickets.issues.schedules.delays.edit');
 
             Route::post('issues/{ticketIssue}/work-done', [IssueWorkflowController::class, 'workDone'])->name('tickets.issues.work-done');
             Route::post('issues/{ticketIssue}/confirmation', [IssueWorkflowController::class, 'confirmation'])->name('tickets.issues.confirmation');
@@ -455,8 +471,12 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
     $ticketRecordRoutes = function () {
         // Lock / unlock any note on this ticket (private = MOS only).
         Route::patch('notes/{note}/privacy', [TicketNoteController::class, 'privacy'])->name('stores.tickets.notes.privacy');
+        // Edit a note / replace a file on this ticket: the old version is kept, marked mistaken.
+        Route::post('notes/{note}/edit', [RevisionController::class, 'ticketNote'])->name('stores.tickets.notes.edit');
+        Route::post('attachments/{attachment}/edit', [RevisionController::class, 'ticketAttachment'])->middleware('throttle:api-upload')->name('stores.tickets.attachments.edit');
 
         // Notes & attachments for each leaf workflow record (any number).
+        Route::post('warranties/{warranty}/edit', [IssueRecordEditController::class, 'warranty'])->name('tickets.warranties.edit');
         Route::post('warranties/{warranty}/notes', [NoteController::class, 'warranty'])->middleware('throttle:api-upload')->name('tickets.warranties.notes');
         Route::post('warranties/{warranty}/attachments', [AttachmentController::class, 'warranty'])->middleware('throttle:api-upload')->name('tickets.warranties.attachments');
         Route::post('assignments/{assignment}/notes', [NoteController::class, 'assignment'])->middleware('throttle:api-upload')->name('tickets.assignments.notes');

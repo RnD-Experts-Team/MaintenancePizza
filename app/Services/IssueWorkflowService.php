@@ -490,7 +490,8 @@ class IssueWorkflowService
         $assignments = $issue->relationLoaded('assignments') ? $issue->assignments : $issue->assignments()->get();
         $approvals = $issue->relationLoaded('approvals') ? $issue->approvals : $issue->approvals()->get();
 
-        $lastApproval = $approvals->where('mistaken', false)->sortBy('id')->last();
+        // By when it was decided: an edited decision keeps decided_at but gets a new id.
+        $lastApproval = $approvals->where('mistaken', false)->sortBy([['decided_at', 'asc'], ['id', 'asc']])->last();
 
         return [
             'open_info_request' => $requests->contains(fn (IssueInfoRequest $r) => !$r->mistaken && $r->answered_at === null),

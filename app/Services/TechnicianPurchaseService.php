@@ -35,6 +35,8 @@ class TechnicianPurchaseService
         'supplier',
         'paymentLine.payment',
         'attachments.creator',
+        'replacedBy:id,revision_of_id',
+        'editor:id,name',
     ];
 
     public function __construct(private AttachmentService $attachments, private NoteService $notes) {}
@@ -176,6 +178,56 @@ class TechnicianPurchaseService
     }
 
     /**
+     * Edit a purchase (docs/MAINTENANCE.md §7): the old one is marked
+     * mistaken and a new one takes its place, naming the one it replaces and
+     * who edited it. Same body as create (the technician and when it was
+     * bought stay unless sent); its receipts move to the new one and new
+     * receipts are added. A purchase already paid back is edited on its
+     * payment instead.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int, UploadedFile>  $receipts
+     */
+    public function edit(TechnicianPurchase $purchase, array $data, array $receipts, User $by): TechnicianPurchase
+    {
+        if ($purchase->mistaken) {
+            throw ValidationException::withMessages(['status' => 'This purchase was already edited or marked as a mistake.']);
+        }
+        if ($this->paymentId($purchase) !== null) {
+            throw ValidationException::withMessages(['status' => 'This purchase is already paid back: edit the payment instead.']);
+        }
+
+        return DB::transaction(function () use ($purchase, $data, $receipts, $by) {
+            $supplierId = isset($data['supplier_id'])
+                ? (int) $data['supplier_id']
+                : (isset($data['supplier_name']) && NameKey::of($data['supplier_name']) !== ''
+                    ? $this->supplierNamed($data['supplier_name'], $by)->id
+                    : null);
+            $ticketIssueId = isset($data['ticket_issue_id']) ? (int) $data['ticket_issue_id'] : null;
+            $trip = $purchase->trip_id !== null ? Trip::query()->find($purchase->trip_id) : null;
+
+            $revision = $purchase->reviseWith([
+                'technician_id' => isset($data['technician_id']) ? (int) $data['technician_id'] : $purchase->technician_id,
+                'ticket_issue_id' => $ticketIssueId,
+                'trip_stop_id' => $trip !== null ? $this->stopIdFor($trip, $ticketIssueId) : null,
+                'part_id' => $data['part_id'] ?? null,
+                'description' => trim((string) $data['description']),
+                'quantity' => $data['quantity'] ?? 1,
+                'total_cost' => $data['total_cost'],
+                'supplier_id' => $supplierId,
+                'serial_number' => isset($data['serial_number']) ? trim((string) $data['serial_number']) ?: null : null,
+                'bought_at' => $data['bought_at'] ?? $purchase->bought_at,
+                // A claim by a payment marked mistaken is no claim.
+                'payment_line_id' => null,
+            ], $by);
+
+            $this->attachments->store($revision, $receipts);
+
+            return $revision;
+        });
+    }
+
+    /**
      * The payment that paid the purchase back, or null.
      */
     public function paymentId(TechnicianPurchase $purchase): ?int
@@ -220,6 +272,7 @@ class TechnicianPurchaseService
             'payment_id' => $paymentId,
             'receipts' => $this->attachments->presentMany($purchase),
             'mistaken' => (bool) $purchase->mistaken,
+            ...$purchase->presentRevision(),
             'created_at' => $purchase->created_at,
         ];
     }

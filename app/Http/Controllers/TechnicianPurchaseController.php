@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\TechnicianPurchaseEditRequest;
 use App\Http\Requests\TechnicianPurchaseIndexRequest;
 use App\Http\Requests\TechnicianPurchaseMistakenRequest;
 use App\Http\Requests\TechnicianPurchaseStoreRequest;
@@ -42,6 +43,14 @@ class TechnicianPurchaseController extends Controller
         $purchase = $this->purchases->create($data, (array) $request->file('receipt', []), $this->user());
 
         return response()->json(['data' => $this->purchases->present($purchase->refresh())], 201);
+    }
+
+    /** Edit: the old one is kept, marked mistaken; the new one says who edited it. */
+    public function edit(TechnicianPurchaseEditRequest $request, TechnicianPurchase $technicianPurchase): JsonResponse
+    {
+        $revision = $this->purchases->edit($technicianPurchase, $request->validated(), (array) $request->file('receipt', []), $this->user());
+
+        return response()->json(['data' => $this->purchases->present($revision->refresh())]);
     }
 
     public function mistaken(TechnicianPurchaseMistakenRequest $request, TechnicianPurchase $technicianPurchase): JsonResponse

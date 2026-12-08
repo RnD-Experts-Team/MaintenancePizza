@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HidesReplacedRevisions;
 use Database\Factories\NoteFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -21,7 +22,7 @@ class Note extends Model
     // Soft deletes so the daily pay edit path stops hard-deleting notes that
     // its own revision snapshot still points at. Live views are unaffected:
     // morphMany excludes trashed rows by default.
-    use HasFactory, SoftDeletes;
+    use HasFactory, HidesReplacedRevisions, SoftDeletes;
 
     protected $fillable = ['type', 'body'];
 
@@ -35,6 +36,7 @@ class Note extends Model
     {
         return [
             'is_private' => 'boolean',
+            'mistaken' => 'boolean',
             'locked_at' => 'datetime',
         ];
     }

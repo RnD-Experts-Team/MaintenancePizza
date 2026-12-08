@@ -127,6 +127,15 @@ class StoreStockMovementRequest extends FormRequest
     }
 
     /**
+     * What the movement being edited took out of this part and location: it
+     * is put back before the new version is written. Nothing on create.
+     */
+    protected function givenBackByEdit(int $partId, int $locationId): string
+    {
+        return '0';
+    }
+
+    /**
      * ADVISORY ONLY — this exists so the user gets a useful message before the
      * write is attempted. It is inherently TOCTOU-vulnerable (two concurrent
      * draws can both pass it), so it is NOT the guard. The authoritative check
@@ -147,6 +156,7 @@ class StoreStockMovementRequest extends FormRequest
             ->where('part_id', $line['part_id'])
             ->where('storage_location_id', $line['storage_location_id'])
             ->value('quantity') ?? '0');
+        $available = bcadd($available, $this->givenBackByEdit((int) $line['part_id'], (int) $line['storage_location_id']), 2);
 
         if (bccomp((string) ($line['quantity'] ?? '0'), $available, 2) > 0) {
             $validator->errors()->add(

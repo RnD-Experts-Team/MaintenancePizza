@@ -6122,7 +6122,7 @@
           "Analytics"
         ],
         "summary": "Maintenance analytics: tickets, finances, coverage",
-        "description": "`summary`: KPIs, tickets filed in the range (each issue flagged when it recurs at that store), and chart series (by issue, by store, open work by status, completions by issue with average hours).\n\n`activity`: the tickets that changed in the range (the ticket or one of its issues has updated_at in it), most recently changed first, paginated -- each with `changes`: whether it was opened then, its issues' status changes (title, from, to, by, at), and how many notes and files were added. Locked notes are never counted.\n\n`watchlist`: now -- open tickets with no change for `untouched_days` (default 1) or more, longest silence first (`last_change_at`, `days_silent`); and catalog issues reported on at least `recurring_min` tickets at one store in the `recurring_days` days up to `to`.\n\n`from`/`to` are INSTANTS: send the viewer's local midnights converted to UTC, so 'yesterday' is the viewer's yesterday.\n\n`finances` (docs/MAINTENANCE.md §6): where the money went. `from`/`to` are DATES (YYYY-MM-DD; an instant is cut to its date), both included, at most 400 days. Summed from payment LINES; mistaken payments excluded. Filters (AND): `stores[]` = lines at those stores (other-store and storage lines drop out), `category_id` = lines of payments to technicians of that category (supplier payments drop out), `technician_id`, `supplier_id`. `totals.previous_spent` is the same number of days immediately before; `change_pct` is null when that was 0. `trend` is per ISO week (`period` = the Monday, YYYY-MM-DD) up to 92 days, per month (YYYY-MM) beyond, every period present. `by_store[].store_number` is a store number, `other` (other-store lines) or `storage` (parts bought for the shelf). `by_category` is technician categories only (id null = no category). A line linked to several ticket issues is shared evenly between them in `tickets.*`. `estimate_vs_actual` uses each issue's latest non-mistaken inspection estimate vs. what was paid on it in the range (top 50 by actual). `approvals_by_level` counts APPROVED, non-mistaken approvals decided in the range (store filter only), in the settings' level order. `recurring_costly`: the same catalog issue at the same store on 2+ tickets with spend in the range. `stock` ignores the payment filters (storage is global): `on_hand_value` = positive balances now x average cost; the others are the range's Bought / Used / Stock count (-/+) / Damaged or lost lines, each at its own unit cost, else the part's average cost (quantity-weighted cost of every priced inbound line; mistaken and undone movements left out). `unpaid` is what is owed NOW (not limited to the range): closed, non-mistaken sessions with no claim by a non-mistaken payment, and unpaid, non-mistaken technician purchases; filtered by technician/category (a supplier filter gives zeros), and by stores via the trip's stops / the purchase's ticket or stop.\n\n`coverage`: `stores[]` (default: every store that has had a ticket), `issue_ids[]` (default: every catalog issue not deleted), `category_id`. A technician (not deleted) covers a cell when he covers the store (coverage_stores) and the issue (covered issues). One cell per store x issue, ordered by store number then issue title. `gap` = technicians <= 1; `gaps` counts them. `average_rating` is the average of the non-null per-issue ratings of the cell's technicians (1-decimal string). KPIs: distinct technicians covering at least one requested store / issue / both; `emergency_available` = of those covering both, the ones available for emergencies.\n\n`stores[]` is required (at least one) for summary, activity and watchlist only.",
+        "description": "`summary`: KPIs, tickets filed in the range (each issue flagged when it recurs at that store), and chart series (by issue, by store, open work by status, completions by issue with average hours).\n\n`activity`: the tickets that changed in the range (the ticket or one of its issues has updated_at in it), most recently changed first, paginated -- each with `changes`: whether it was opened then, its issues' status changes (title, from, to, by, at), and how many notes and files were added. Locked notes are never counted.\n\n`watchlist`: now -- open tickets with no change for `untouched_days` (default 1) or more, longest silence first (`last_change_at`, `days_silent`); and catalog issues reported on at least `recurring_min` tickets at one store in the `recurring_days` days up to `to`.\n\n`from`/`to` are INSTANTS: send the viewer's local midnights converted to UTC, so 'yesterday' is the viewer's yesterday.\n\n`finances` (docs/MAINTENANCE.md §6): where the money went. `from`/`to` are DATES (YYYY-MM-DD; an instant is cut to its date), both included, at most 400 days. Summed from payment LINES; mistaken payments excluded. Filters (AND): `stores[]` = lines at those stores (other-store and storage lines drop out), `category_id` = lines of payments to technicians of that category (supplier payments drop out), `technician_id`, `supplier_id`. `totals.previous_spent` is the same number of days immediately before; `change_pct` is null when that was 0. `trend` is per ISO week (`period` = the Monday, YYYY-MM-DD) up to 92 days, per month (YYYY-MM) beyond, every period present. `by_store[].store_number` is a store number, `other` (other-store lines) or `storage` (parts bought for the shelf). `by_category` is technician categories only (id null = no category). A line linked to several ticket issues is shared evenly between them in `tickets.*`. `estimate_vs_actual` uses each issue's latest non-mistaken inspection estimate vs. what was paid on it in the range (top 50 by actual). `approvals_by_level` counts APPROVED, non-mistaken approvals decided in the range (store filter only), in the settings' level order. `recurring_costly`: the same catalog issue at the same store on 2+ tickets with spend in the range. `stock` ignores the payment filters (storage is global): `on_hand_value` = positive balances now x average cost; the others are the range's Bought / Used / Stock count (-/+) / Damaged or lost lines, each at its own unit cost, else the part's average cost (quantity-weighted cost of every priced inbound line; mistaken and undone movements left out). `unpaid` is what is owed NOW (not limited to the range): closed, non-mistaken sessions with no claim by a non-mistaken payment, and unpaid, non-mistaken technician purchases; filtered by technician/category (a supplier filter gives zeros), and by stores via the trip's stops / the purchase's ticket or stop.\n\n`coverage`: `stores[]` (default: every store that has had a ticket), `issue_ids[]` (default: every catalog issue not deleted), `category_id`. A technician (not deleted) covers a cell when he covers the store (coverage_stores) and the issue (covered issues). One cell per store x issue, ordered by store number then issue title. `gap` = technicians <= 1; `gaps` counts them. `average_rating` is the average of the non-null per-issue ratings of the cell's technicians (1-decimal string). KPIs: distinct technicians covering at least one requested store / issue / both; `emergency_available` = of those covering both, the ones available for emergencies.\n\n`stores[]` is required (at least one) for summary, activity and watchlist only.\n\n**issues**: the ticket issues reported in from..to (stores[], issue_ids[] optional) and everything they have cost so far: totals, cost_by_type, by_issue, by_store, matrix (store × issue), trend (reported vs closed), by_status / by_priority / by_impact / by_resolution, parts. See docs/MAINTENANCE.md §6.",
         "operationId": "maintenanceAnalytics",
         "parameters": [
           {
@@ -6136,7 +6136,8 @@
                 "activity",
                 "watchlist",
                 "finances",
-                "coverage"
+                "coverage",
+                "issues"
               ]
             }
           },
@@ -39679,6 +39680,3012 @@
             "$ref": "#/components/responses/ValidationError"
           }
         }
+      }
+    },
+    "/stock-movements/{stockMovement}/edit": {
+      "post": {
+        "tags": [
+          "Storage"
+        ],
+        "summary": "Edit a movement recorded by hand (replaces it)",
+        "description": "The old movement is marked mistaken and undone (exactly as `/mistaken`), and the new version is recorded in its place with `revision_of_id` (the one it replaces) and `edited_by` (who edited it); the old one then presents `replaced_by_id`. Its notes and files move to the new version. Same body as create. Only used, returned, moved, opening_stock and damaged_lost movements that are not already mistaken (422 `status` otherwise). The stock the old version took out counts as there when the new one is checked.",
+        "operationId": "editStockMovement",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "moved_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "used",
+                      "returned",
+                      "moved",
+                      "opening_stock",
+                      "damaged_lost"
+                    ]
+                  },
+                  "storage_location_id": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "ticket_issue_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "Only for `used`"
+                  },
+                  "body": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "part_id": {
+                          "type": "integer"
+                        },
+                        "storage_location_id": {
+                          "type": "integer"
+                        },
+                        "quantity": {
+                          "type": "number"
+                        },
+                        "direction": {
+                          "type": "integer",
+                          "enum": [
+                            -1,
+                            1
+                          ],
+                          "description": "Required for moved"
+                        },
+                        "unit_cost": {
+                          "type": "number",
+                          "nullable": true
+                        },
+                        "serials": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Serial-tracked parts: one per piece"
+                        }
+                      },
+                      "required": [
+                        "part_id",
+                        "storage_location_id",
+                        "quantity"
+                      ]
+                    }
+                  },
+                  "notes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "body": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  },
+                  "technician_id": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "The technician who did it."
+                  }
+                },
+                "required": [
+                  "moved_at",
+                  "type",
+                  "lines"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new version (`data`) and the replaced one (`replaced`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "type_label": {
+                          "type": "string",
+                          "example": "Used"
+                        },
+                        "ticket_issue": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "ticket_id": {
+                              "type": "integer"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "store_number": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "Store number, or the other-store name"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "payment": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "paid_at": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "paid_to": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "technician",
+                                    "supplier"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "integer"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "stock_count_id": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "serials": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "additionalProperties": true
+                          }
+                        }
+                      },
+                      "additionalProperties": true
+                    },
+                    "replaced": {
+                      "type": "object",
+                      "properties": {
+                        "type_label": {
+                          "type": "string",
+                          "example": "Used"
+                        },
+                        "ticket_issue": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "ticket_id": {
+                              "type": "integer"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "store_number": {
+                              "type": "string",
+                              "nullable": true,
+                              "description": "Store number, or the other-store name"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "payment": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "paid_at": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "paid_to": {
+                              "type": "object",
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "technician",
+                                    "supplier"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "integer"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "stock_count_id": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "serials": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "additionalProperties": true
+                          }
+                        }
+                      },
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "stockMovement",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/trips/{trip}/stops/{stop}/edit": {
+      "post": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "Edit a visit (replaces it)",
+        "operationId": "editTripStop",
+        "description": "The old stop is marked mistaken (audited) and a new stop takes its place at the same position, with `revision_of_id` and `edited_by`; the old one presents `replaced_by_id`. Same body as adding a stop, plus an optional `reason`. The arrival carries over, issues that stay keep their purpose and task status, added issues start pending for `purpose`. Notes, files and the technician's purchases there move to the new stop. 422 `status` when the stop is already mistaken or the trip is; 422 `store_id` when the trip already has another visit at that place.",
+        "parameters": [
+          {
+            "name": "trip",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Trip id."
+          },
+          {
+            "name": "stop",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Trip stop id (must be on the trip)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "store_id": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "other_store": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "ticket_issue_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "purpose": {
+                    "type": "string",
+                    "enum": [
+                      "work",
+                      "inspection"
+                    ],
+                    "nullable": true
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  }
+                },
+                "description": "store_id XOR other_store; with neither, the stop goes to the issues' store. Every issue must be at that store."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The trip",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "technician": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "phone": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "closed"
+                          ]
+                        },
+                        "status_label": {
+                          "type": "string"
+                        },
+                        "planned_date": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "instructions": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "mistaken": {
+                          "type": "boolean"
+                        },
+                        "closed_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "link": {
+                          "type": "object",
+                          "properties": {
+                            "active": {
+                              "type": "boolean"
+                            },
+                            "expires_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "last_used_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "nullable": true
+                            },
+                            "idle_hours": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "on_clock": {
+                          "type": "boolean"
+                        },
+                        "open_session_id": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "totals": {
+                          "type": "object",
+                          "properties": {
+                            "paid_minutes": {
+                              "type": "integer"
+                            },
+                            "break_minutes": {
+                              "type": "integer"
+                            },
+                            "miles": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "stops": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "store": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "store_number": {
+                                    "type": "string"
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "other_store": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "planned",
+                                  "arrived",
+                                  "done",
+                                  "not_done"
+                                ]
+                              },
+                              "arrived_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                              },
+                              "left_at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                              },
+                              "arrival_odometer": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "not_done_reason": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "sort_order": {
+                                "type": "integer"
+                              },
+                              "mistaken": {
+                                "type": "boolean"
+                              },
+                              "attachments": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/components/schemas/Attachment"
+                                }
+                              },
+                              "notes": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/components/schemas/Note"
+                                }
+                              },
+                              "issues": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "ticket_issue_id": {
+                                      "type": "integer"
+                                    },
+                                    "ticket_id": {
+                                      "type": "integer"
+                                    },
+                                    "title": {
+                                      "type": "string"
+                                    },
+                                    "description": {
+                                      "type": "string",
+                                      "nullable": true
+                                    },
+                                    "status": {
+                                      "type": "string"
+                                    },
+                                    "status_label": {
+                                      "type": "string"
+                                    },
+                                    "priority": {
+                                      "type": "string",
+                                      "nullable": true
+                                    },
+                                    "purpose": {
+                                      "type": "string",
+                                      "enum": [
+                                        "work",
+                                        "inspection"
+                                      ]
+                                    },
+                                    "task_status": {
+                                      "type": "string",
+                                      "enum": [
+                                        "pending",
+                                        "done",
+                                        "not_done"
+                                      ]
+                                    },
+                                    "done_at": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "nullable": true
+                                    },
+                                    "not_done_reason": {
+                                      "type": "string",
+                                      "nullable": true
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "sessions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "trip_id": {
+                                "type": "integer"
+                              },
+                              "clock_in": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "clock_out": {
+                                "type": "string",
+                                "format": "date-time",
+                                "nullable": true
+                              },
+                              "using_car": {
+                                "type": "boolean"
+                              },
+                              "odometer_in": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "odometer_out": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "miles": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "technician",
+                                  "specialist",
+                                  "migrated"
+                                ]
+                              },
+                              "mistaken": {
+                                "type": "boolean"
+                              },
+                              "paid": {
+                                "type": "boolean",
+                                "description": "A payment line that is not mistaken claims it."
+                              },
+                              "payment_id": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "durations": {
+                                "type": "object",
+                                "properties": {
+                                  "work": {
+                                    "type": "integer"
+                                  },
+                                  "travel": {
+                                    "type": "integer"
+                                  },
+                                  "parts_run": {
+                                    "type": "integer"
+                                  },
+                                  "break": {
+                                    "type": "integer"
+                                  },
+                                  "paid": {
+                                    "type": "integer"
+                                  }
+                                },
+                                "description": "Minutes. paid = (clock_out - clock_in) - break; work = paid - travel - parts_run. An open session counts up to now."
+                              },
+                              "events": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "integer"
+                                    },
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "break_start",
+                                        "break_end",
+                                        "travel_start",
+                                        "travel_end",
+                                        "parts_run_start",
+                                        "parts_run_end"
+                                      ]
+                                    },
+                                    "label": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    },
+                                    "mistaken": {
+                                      "type": "boolean"
+                                    }
+                                  }
+                                }
+                              },
+                              "attachments": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/components/schemas/Attachment"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "purchases": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "technician": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "trip_id": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "trip_stop_id": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "ticket_issue": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "ticket_id": {
+                                    "type": "integer"
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "store_number": {
+                                    "type": "string",
+                                    "nullable": true
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "part": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "quantity": {
+                                "type": "string",
+                                "example": "1.00"
+                              },
+                              "total_cost": {
+                                "type": "string",
+                                "example": "18.40"
+                              },
+                              "supplier": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "serial_number": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "bought_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "paid": {
+                                "type": "boolean"
+                              },
+                              "payment_id": {
+                                "type": "integer",
+                                "nullable": true
+                              },
+                              "receipts": {
+                                "type": "array",
+                                "items": {
+                                  "$ref": "#/components/schemas/Attachment"
+                                }
+                              },
+                              "mistaken": {
+                                "type": "boolean"
+                              },
+                              "created_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        },
+                        "notes": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Note"
+                          }
+                        },
+                        "attachments": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Attachment"
+                          }
+                        },
+                        "audits": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "subject_type": {
+                                "type": "string",
+                                "enum": [
+                                  "trip",
+                                  "stop",
+                                  "session",
+                                  "event"
+                                ]
+                              },
+                              "subject_id": {
+                                "type": "integer"
+                              },
+                              "action": {
+                                "type": "string",
+                                "example": "updated"
+                              },
+                              "before": {
+                                "type": "object",
+                                "nullable": true
+                              },
+                              "after": {
+                                "type": "object",
+                                "nullable": true
+                              },
+                              "reason": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "user": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "nullable": true
+                              },
+                              "created_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          },
+                          "description": "Dashboard reads only (show and every edit)."
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "off_clock",
+                            "on_clock",
+                            "on_break",
+                            "travelling",
+                            "parts_run"
+                          ],
+                          "description": "What the technician is doing on this trip now (the same reading as his link)."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/notes/{note}/edit": {
+      "post": {
+        "tags": [
+          "Notes"
+        ],
+        "summary": "Edit any note (MOS)",
+        "description": "Edit = the old version is marked mistaken (kept as history, left out of every list and count) and the new one takes its place: same owner, type, privacy, author and position, with `edited_by`. Its files move to the new version.",
+        "operationId": "editNote",
+        "parameters": [
+          {
+            "name": "note",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Note id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "body"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "maxLength": 65000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new version of the note: `edited_by`, `edited_at`, and `history` [{id, body, written_by {id,name}, replaced_at}] newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "is_private": {
+                          "type": "boolean"
+                        },
+                        "edited_by": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "edited_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "history": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "body": {
+                                "type": "string"
+                              },
+                              "written_by": {
+                                "type": "object",
+                                "nullable": true,
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "replaced_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such current note (a replaced version is never found), or not on this ticket"
+          },
+          "422": {
+            "description": "`body` unchanged"
+          }
+        }
+      }
+    },
+    "/attachments/{attachment}/edit": {
+      "post": {
+        "tags": [
+          "Notes"
+        ],
+        "summary": "Replace any file (MOS)",
+        "description": "Replace = the old file is marked mistaken (kept as history, left out of every list, count and has-invoice check) and the upload takes its place on the same record, with `edited_by`.",
+        "operationId": "replaceAttachment",
+        "parameters": [
+          {
+            "name": "attachment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Attachment id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "max 10 MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new file: `edited_by` and `history` [{id, url, original_name, mime_type, uploaded_by, replaced_at}] newest first. A before/after photo keeps its prefix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "url": {
+                          "type": "string"
+                        },
+                        "original_name": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "edited_by": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "history": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such current file, or not on this ticket"
+          }
+        }
+      }
+    },
+    "/stores/{store}/tickets/{ticket}/notes/{note}/edit": {
+      "post": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Edit a note on the ticket",
+        "description": "Edit = the old version is marked mistaken (kept as history, left out of every list and count) and the new one takes its place: same owner, type, privacy, author and position, with `edited_by`. Its files move to the new version. A private note: 403 here (the MOS uses /notes/{note}/edit).",
+        "operationId": "editTicketNote",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "note",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Note id (on this ticket)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "body"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "maxLength": 65000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new version of the note: `edited_by`, `edited_at`, and `history` [{id, body, written_by {id,name}, replaced_at}] newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "is_private": {
+                          "type": "boolean"
+                        },
+                        "edited_by": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "edited_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "history": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "body": {
+                                "type": "string"
+                              },
+                              "written_by": {
+                                "type": "object",
+                                "nullable": true,
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "replaced_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such current note (a replaced version is never found), or not on this ticket"
+          },
+          "422": {
+            "description": "`body` unchanged"
+          }
+        }
+      }
+    },
+    "/tickets/{ticket}/notes/{note}/edit": {
+      "post": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Edit a note on a storeless ticket",
+        "description": "Edit = the old version is marked mistaken (kept as history, left out of every list and count) and the new one takes its place: same owner, type, privacy, author and position, with `edited_by`. Its files move to the new version.",
+        "operationId": "editStorelessTicketNote",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "note",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Note id (on this ticket)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "body"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "maxLength": 65000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new version of the note: `edited_by`, `edited_at`, and `history` [{id, body, written_by {id,name}, replaced_at}] newest first.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "is_private": {
+                          "type": "boolean"
+                        },
+                        "edited_by": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "edited_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "history": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "body": {
+                                "type": "string"
+                              },
+                              "written_by": {
+                                "type": "object",
+                                "nullable": true,
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "replaced_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such current note (a replaced version is never found), or not on this ticket"
+          },
+          "422": {
+            "description": "`body` unchanged"
+          }
+        }
+      }
+    },
+    "/stores/{store}/tickets/{ticket}/attachments/{attachment}/edit": {
+      "post": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Replace a file on the ticket",
+        "description": "Replace = the old file is marked mistaken (kept as history, left out of every list, count and has-invoice check) and the upload takes its place on the same record, with `edited_by`. A file on a private note: 403 here.",
+        "operationId": "replaceTicketAttachment",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ticket",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "attachment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Attachment id (on this ticket)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "max 10 MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new file: `edited_by` and `history` [{id, url, original_name, mime_type, uploaded_by, replaced_at}] newest first. A before/after photo keeps its prefix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "url": {
+                          "type": "string"
+                        },
+                        "original_name": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "edited_by": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "history": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such current file, or not on this ticket"
+          }
+        }
+      }
+    },
+    "/tickets/{ticket}/attachments/{attachment}/edit": {
+      "post": {
+        "tags": [
+          "Tickets"
+        ],
+        "summary": "Replace a file on a storeless ticket",
+        "description": "Replace = the old file is marked mistaken (kept as history, left out of every list, count and has-invoice check) and the upload takes its place on the same record, with `edited_by`.",
+        "operationId": "replaceStorelessTicketAttachment",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "attachment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Attachment id (on this ticket)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "max 10 MB"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new file: `edited_by` and `history` [{id, url, original_name, mime_type, uploaded_by, replaced_at}] newest first. A before/after photo keeps its prefix.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "url": {
+                          "type": "string"
+                        },
+                        "original_name": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "edited_by": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "history": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such current file, or not on this ticket"
+          }
+        }
+      }
+    },
+    "/stores/{store}/tickets/{ticket}/issues/{ticketIssue}/info-requests/{infoRequest}/edit": {
+      "post": {
+        "tags": [
+          "Issue Workflow"
+        ],
+        "summary": "Edit a question (and its answer)",
+        "description": "Edit (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken, with `replaced_by_id`; the new one carries `revision_of_id` and `edited_by {id,name}` and keeps the old created_at. The issue status never changes. 422 `status` when already edited/mistaken; 422 on the first field when nothing changed.",
+        "operationId": "editInfoRequest",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Store"
+          },
+          {
+            "$ref": "#/components/parameters/Ticket"
+          },
+          {
+            "$ref": "#/components/parameters/TicketIssue"
+          },
+          {
+            "name": "infoRequest",
+            "in": "path",
+            "required": true,
+            "description": "An info request of this issue (scoped).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "question"
+                ],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "answer": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "nullable": true,
+                    "description": "Only once answered (422 `answer` otherwise); answered_at stays."
+                  },
+                  "answered_by_name": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issue, after the step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "description": "The issue's full read (docs/MAINTENANCE.md §2 \"Read\"): core fields (status is the value, status_label its label, step the progress-strip number), technicians, info_requests, inspections, approvals, schedules (+delays), visits, costs, payments (each with invoices [{id, original_name, url}], the files on that payment), purchases, stock_used, warranties, workflow {step, status, next[{action,label,primary}], checklist[{key,label,done}], approval_level_for}, status_changes, notes (never private ones), attachments, timeline [{at, kind, text, actor}] newest first.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/tickets/{ticket}/issues/{ticketIssue}/info-requests/{infoRequest}/edit": {
+      "post": {
+        "tags": [
+          "Issue Workflow"
+        ],
+        "summary": "Edit a question (and its answer)",
+        "description": "Edit (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken, with `replaced_by_id`; the new one carries `revision_of_id` and `edited_by {id,name}` and keeps the old created_at. The issue status never changes. 422 `status` when already edited/mistaken; 422 on the first field when nothing changed.",
+        "operationId": "editInfoRequestStoreless",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Ticket"
+          },
+          {
+            "$ref": "#/components/parameters/TicketIssue"
+          },
+          {
+            "name": "infoRequest",
+            "in": "path",
+            "required": true,
+            "description": "An info request of this issue (scoped).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "question"
+                ],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "answer": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "nullable": true,
+                    "description": "Only once answered (422 `answer` otherwise); answered_at stays."
+                  },
+                  "answered_by_name": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issue, after the step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "description": "The issue's full read (docs/MAINTENANCE.md §2 \"Read\"): core fields (status is the value, status_label its label, step the progress-strip number), technicians, info_requests, inspections, approvals, schedules (+delays), visits, costs, payments (each with invoices [{id, original_name, url}], the files on that payment), purchases, stock_used, warranties, workflow {step, status, next[{action,label,primary}], checklist[{key,label,done}], approval_level_for}, status_changes, notes (never private ones), attachments, timeline [{at, kind, text, actor}] newest first.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/stores/{store}/tickets/{ticket}/issues/{ticketIssue}/inspections/{inspection}/edit": {
+      "post": {
+        "tags": [
+          "Issue Workflow"
+        ],
+        "summary": "Edit an inspection (fee, result)",
+        "description": "Edit (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken, with `replaced_by_id`; the new one carries `revision_of_id` and `edited_by {id,name}` and keeps the old created_at. The issue status never changes. 422 `status` when already edited/mistaken; 422 on the first field when nothing changed. Its booking, approvals and payment lines are re-pointed to the new version.",
+        "operationId": "editInspection",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Store"
+          },
+          {
+            "$ref": "#/components/parameters/Ticket"
+          },
+          {
+            "$ref": "#/components/parameters/TicketIssue"
+          },
+          {
+            "name": "inspection",
+            "in": "path",
+            "required": true,
+            "description": "An inspection of this issue (scoped).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "inspection_fee": {
+                    "type": "number",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "findings": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "description": "Result fields only once done (422 `findings` otherwise)."
+                  },
+                  "recommended_repair": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "nullable": true
+                  },
+                  "parts_needed": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "nullable": true
+                  },
+                  "estimated_cost": {
+                    "type": "number",
+                    "minimum": 0,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issue, after the step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "description": "The issue's full read (docs/MAINTENANCE.md §2 \"Read\"): core fields (status is the value, status_label its label, step the progress-strip number), technicians, info_requests, inspections, approvals, schedules (+delays), visits, costs, payments (each with invoices [{id, original_name, url}], the files on that payment), purchases, stock_used, warranties, workflow {step, status, next[{action,label,primary}], checklist[{key,label,done}], approval_level_for}, status_changes, notes (never private ones), attachments, timeline [{at, kind, text, actor}] newest first.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/tickets/{ticket}/issues/{ticketIssue}/inspections/{inspection}/edit": {
+      "post": {
+        "tags": [
+          "Issue Workflow"
+        ],
+        "summary": "Edit an inspection (fee, result)",
+        "description": "Edit (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken, with `replaced_by_id`; the new one carries `revision_of_id` and `edited_by {id,name}` and keeps the old created_at. The issue status never changes. 422 `status` when already edited/mistaken; 422 on the first field when nothing changed. Its booking, approvals and payment lines are re-pointed to the new version.",
+        "operationId": "editInspectionStoreless",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Ticket"
+          },
+          {
+            "$ref": "#/components/parameters/TicketIssue"
+          },
+          {
+            "name": "inspection",
+            "in": "path",
+            "required": true,
+            "description": "An inspection of this issue (scoped).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {
+                  "inspection_fee": {
+                    "type": "number",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "findings": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "description": "Result fields only once done (422 `findings` otherwise)."
+                  },
+                  "recommended_repair": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "nullable": true
+                  },
+                  "parts_needed": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "nullable": true
+                  },
+                  "estimated_cost": {
+                    "type": "number",
+                    "minimum": 0,
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issue, after the step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "description": "The issue's full read (docs/MAINTENANCE.md §2 \"Read\"): core fields (status is the value, status_label its label, step the progress-strip number), technicians, info_requests, inspections, approvals, schedules (+delays), visits, costs, payments (each with invoices [{id, original_name, url}], the files on that payment), purchases, stock_used, warranties, workflow {step, status, next[{action,label,primary}], checklist[{key,label,done}], approval_level_for}, status_changes, notes (never private ones), attachments, timeline [{at, kind, text, actor}] newest first.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/stores/{store}/tickets/{ticket}/issues/{ticketIssue}/approvals/{approval}/edit": {
+      "post": {
+        "tags": [
+          "Issue Workflow"
+        ],
+        "summary": "Edit a recorded decision",
+        "description": "Edit (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken, with `replaced_by_id`; the new one carries `revision_of_id` and `edited_by {id,name}` and keeps the old created_at. The issue status never changes. 422 `status` when already edited/mistaken; 422 on the first field when nothing changed. The level follows the amount; decided_at stays.",
+        "operationId": "editApproval",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Store"
+          },
+          {
+            "$ref": "#/components/parameters/Ticket"
+          },
+          {
+            "$ref": "#/components/parameters/TicketIssue"
+          },
+          {
+            "name": "approval",
+            "in": "path",
+            "required": true,
+            "description": "An approval of this issue (scoped).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "amount",
+                  "decision",
+                  "approver_name"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approved",
+                      "rejected"
+                    ]
+                  },
+                  "approver_name": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "nullable": true
+                  },
+                  "inspection_id": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issue, after the step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "description": "The issue's full read (docs/MAINTENANCE.md §2 \"Read\"): core fields (status is the value, status_label its label, step the progress-strip number), technicians, info_requests, inspections, approvals, schedules (+delays), visits, costs, payments (each with invoices [{id, original_name, url}], the files on that payment), purchases, stock_used, warranties, workflow {step, status, next[{action,label,primary}], checklist[{key,label,done}], approval_level_for}, status_changes, notes (never private ones), attachments, timeline [{at, kind, text, actor}] newest first.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/tickets/{ticket}/issues/{ticketIssue}/approvals/{approval}/edit": {
+      "post": {
+        "tags": [
+          "Issue Workflow"
+        ],
+        "summary": "Edit a recorded decision",
+        "description": "Edit (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken, with `replaced_by_id`; the new one carries `revision_of_id` and `edited_by {id,name}` and keeps the old created_at. The issue status never changes. 422 `status` when already edited/mistaken; 422 on the first field when nothing changed. The level follows the amount; decided_at stays.",
+        "operationId": "editApprovalStoreless",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Ticket"
+          },
+          {
+            "$ref": "#/components/parameters/TicketIssue"
+          },
+          {
+            "name": "approval",
+            "in": "path",
+            "required": true,
+            "description": "An approval of this issue (scoped).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "amount",
+                  "decision",
+                  "approver_name"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approved",
+                      "rejected"
+                    ]
+                  },
+                  "approver_name": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "nullable": true
+                  },
+                  "inspection_id": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issue, after the step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "description": "The issue's full read (docs/MAINTENANCE.md §2 \"Read\"): core fields (status is the value, status_label its label, step the progress-strip number), technicians, info_requests, inspections, approvals, schedules (+delays), visits, costs, payments (each with invoices [{id, original_name, url}], the files on that payment), purchases, stock_used, warranties, workflow {step, status, next[{action,label,primary}], checklist[{key,label,done}], approval_level_for}, status_changes, notes (never private ones), attachments, timeline [{at, kind, text, actor}] newest first.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/stores/{store}/tickets/{ticket}/issues/{ticketIssue}/schedules/{assignment}/edit": {
+      "post": {
+        "tags": [
+          "Issue Workflow"
+        ],
+        "summary": "Edit a booking",
+        "description": "Edit (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken, with `replaced_by_id`; the new one carries `revision_of_id` and `edited_by {id,name}` and keeps the old created_at. The issue status never changes. 422 `status` when already edited/mistaken; 422 on the first field when nothing changed. The issue leaves the old trip (pending tasks) and goes on the technician's trip for the day (`trip_link` when a new trip was made); reschedules follow the new booking; an inspection booking moves its inspection; the old technician leaves the issue unless still booked on it. Ended bookings: 422.",
+        "operationId": "editSchedule",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Store"
+          },
+          {
+            "$ref": "#/components/parameters/Ticket"
+          },
+          {
+            "$ref": "#/components/parameters/TicketIssue"
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "description": "A booking of this issue (scoped).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "date"
+                ],
+                "properties": {
+                  "technician_id": {
+                    "type": "integer"
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "time": {
+                    "type": "string",
+                    "maxLength": 5,
+                    "nullable": true,
+                    "description": "HH:MM"
+                  },
+                  "time_to": {
+                    "type": "string",
+                    "maxLength": 5,
+                    "nullable": true
+                  },
+                  "expected_completion_date": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issue, after the step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "description": "The issue's full read (docs/MAINTENANCE.md §2 \"Read\"): core fields (status is the value, status_label its label, step the progress-strip number), technicians, info_requests, inspections, approvals, schedules (+delays), visits, costs, payments (each with invoices [{id, original_name, url}], the files on that payment), purchases, stock_used, warranties, workflow {step, status, next[{action,label,primary}], checklist[{key,label,done}], approval_level_for}, status_changes, notes (never private ones), attachments, timeline [{at, kind, text, actor}] newest first.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/tickets/{ticket}/issues/{ticketIssue}/schedules/{assignment}/edit": {
+      "post": {
+        "tags": [
+          "Issue Workflow"
+        ],
+        "summary": "Edit a booking",
+        "description": "Edit (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken, with `replaced_by_id`; the new one carries `revision_of_id` and `edited_by {id,name}` and keeps the old created_at. The issue status never changes. 422 `status` when already edited/mistaken; 422 on the first field when nothing changed. The issue leaves the old trip (pending tasks) and goes on the technician's trip for the day (`trip_link` when a new trip was made); reschedules follow the new booking; an inspection booking moves its inspection; the old technician leaves the issue unless still booked on it. Ended bookings: 422.",
+        "operationId": "editScheduleStoreless",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Ticket"
+          },
+          {
+            "$ref": "#/components/parameters/TicketIssue"
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "description": "A booking of this issue (scoped).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "date"
+                ],
+                "properties": {
+                  "technician_id": {
+                    "type": "integer"
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "time": {
+                    "type": "string",
+                    "maxLength": 5,
+                    "nullable": true,
+                    "description": "HH:MM"
+                  },
+                  "time_to": {
+                    "type": "string",
+                    "maxLength": 5,
+                    "nullable": true
+                  },
+                  "expected_completion_date": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issue, after the step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "description": "The issue's full read (docs/MAINTENANCE.md §2 \"Read\"): core fields (status is the value, status_label its label, step the progress-strip number), technicians, info_requests, inspections, approvals, schedules (+delays), visits, costs, payments (each with invoices [{id, original_name, url}], the files on that payment), purchases, stock_used, warranties, workflow {step, status, next[{action,label,primary}], checklist[{key,label,done}], approval_level_for}, status_changes, notes (never private ones), attachments, timeline [{at, kind, text, actor}] newest first.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/stores/{store}/tickets/{ticket}/issues/{ticketIssue}/schedules/{assignment}/delays/{delay}/edit": {
+      "post": {
+        "tags": [
+          "Issue Workflow"
+        ],
+        "summary": "Edit why a booking was moved",
+        "description": "Edit (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken, with `replaced_by_id`; the new one carries `revision_of_id` and `edited_by {id,name}` and keeps the old created_at. The issue status never changes. 422 `status` when already edited/mistaken; 422 on the first field when nothing changed. Only the reason; the days moved are what happened.",
+        "operationId": "editDelay",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Store"
+          },
+          {
+            "$ref": "#/components/parameters/Ticket"
+          },
+          {
+            "$ref": "#/components/parameters/TicketIssue"
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "description": "A booking of this issue (scoped).",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "delay",
+            "in": "path",
+            "required": true,
+            "description": "A reschedule of this booking (scoped).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 5000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issue, after the step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "description": "The issue's full read (docs/MAINTENANCE.md §2 \"Read\"): core fields (status is the value, status_label its label, step the progress-strip number), technicians, info_requests, inspections, approvals, schedules (+delays), visits, costs, payments (each with invoices [{id, original_name, url}], the files on that payment), purchases, stock_used, warranties, workflow {step, status, next[{action,label,primary}], checklist[{key,label,done}], approval_level_for}, status_changes, notes (never private ones), attachments, timeline [{at, kind, text, actor}] newest first.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/stores/{store}/tickets/{ticket}/warranties/{warranty}/edit": {
+      "post": {
+        "tags": [
+          "Issue Workflow"
+        ],
+        "summary": "Edit a warranty",
+        "description": "Edit (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken, with `replaced_by_id`; the new one carries `revision_of_id` and `edited_by {id,name}` and keeps the old created_at. The issue status never changes. 422 `status` when already edited/mistaken; 422 on the first field when nothing changed. It stays on the same issues; answers with the ticket's issue it is on. 404 when not on this ticket.",
+        "operationId": "editWarranty",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Store"
+          },
+          {
+            "$ref": "#/components/parameters/Ticket"
+          },
+          {
+            "name": "warranty",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "body",
+                  "expiry_date"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "expiry_date": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issue, after the step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "description": "The issue's full read (docs/MAINTENANCE.md §2 \"Read\"): core fields (status is the value, status_label its label, step the progress-strip number), technicians, info_requests, inspections, approvals, schedules (+delays), visits, costs, payments (each with invoices [{id, original_name, url}], the files on that payment), purchases, stock_used, warranties, workflow {step, status, next[{action,label,primary}], checklist[{key,label,done}], approval_level_for}, status_changes, notes (never private ones), attachments, timeline [{at, kind, text, actor}] newest first.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/tickets/{ticket}/issues/{ticketIssue}/schedules/{assignment}/delays/{delay}/edit": {
+      "post": {
+        "tags": [
+          "Issue Workflow"
+        ],
+        "summary": "Edit why a booking was moved",
+        "description": "Edit (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken, with `replaced_by_id`; the new one carries `revision_of_id` and `edited_by {id,name}` and keeps the old created_at. The issue status never changes. 422 `status` when already edited/mistaken; 422 on the first field when nothing changed. Only the reason; the days moved are what happened.",
+        "operationId": "editDelayStoreless",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Ticket"
+          },
+          {
+            "$ref": "#/components/parameters/TicketIssue"
+          },
+          {
+            "name": "assignment",
+            "in": "path",
+            "required": true,
+            "description": "A booking of this issue (scoped).",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "delay",
+            "in": "path",
+            "required": true,
+            "description": "A reschedule of this booking (scoped).",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 5000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issue, after the step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "description": "The issue's full read (docs/MAINTENANCE.md §2 \"Read\"): core fields (status is the value, status_label its label, step the progress-strip number), technicians, info_requests, inspections, approvals, schedules (+delays), visits, costs, payments (each with invoices [{id, original_name, url}], the files on that payment), purchases, stock_used, warranties, workflow {step, status, next[{action,label,primary}], checklist[{key,label,done}], approval_level_for}, status_changes, notes (never private ones), attachments, timeline [{at, kind, text, actor}] newest first.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/tickets/{ticket}/warranties/{warranty}/edit": {
+      "post": {
+        "tags": [
+          "Issue Workflow"
+        ],
+        "summary": "Edit a warranty",
+        "description": "Edit (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken, with `replaced_by_id`; the new one carries `revision_of_id` and `edited_by {id,name}` and keeps the old created_at. The issue status never changes. 422 `status` when already edited/mistaken; 422 on the first field when nothing changed. It stays on the same issues; answers with the ticket's issue it is on. 404 when not on this ticket.",
+        "operationId": "editWarrantyStoreless",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Ticket"
+          },
+          {
+            "name": "warranty",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "body",
+                  "expiry_date"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "expiry_date": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The issue, after the step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "description": "The issue's full read (docs/MAINTENANCE.md §2 \"Read\"): core fields (status is the value, status_label its label, step the progress-strip number), technicians, info_requests, inspections, approvals, schedules (+delays), visits, costs, payments (each with invoices [{id, original_name, url}], the files on that payment), purchases, stock_used, warranties, workflow {step, status, next[{action,label,primary}], checklist[{key,label,done}], approval_level_for}, status_changes, notes (never private ones), attachments, timeline [{at, kind, text, actor}] newest first.",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/technician-purchases/{technicianPurchase}/edit": {
+      "post": {
+        "tags": [
+          "Technician purchases"
+        ],
+        "summary": "Edit a technician purchase",
+        "operationId": "editTechnicianPurchase",
+        "description": "Edit (docs/MAINTENANCE.md §7): the old version is kept, marked mistaken, with `replaced_by_id`; the new one carries `revision_of_id` and `edited_by {id,name}` and keeps the old created_at. 422 `status` when already edited/mistaken; 422 on the first field when nothing changed. Same body as create; technician and bought_at stay unless sent; receipts move to the new version and `receipt[]` adds more. Paid back by a live payment: 422 `status` (edit the payment).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "part_id": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "quantity": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "total_cost": {
+                    "type": "number"
+                  },
+                  "supplier_id": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "supplier_name": {
+                    "type": "string",
+                    "description": "Creates the supplier when the name (ignoring case and repeated spaces) is new; reuses it otherwise.",
+                    "nullable": true
+                  },
+                  "ticket_issue_id": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "serial_number": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "receipt": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  },
+                  "technician_id": {
+                    "type": "integer"
+                  },
+                  "trip_id": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "bought_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "technician_id",
+                  "description",
+                  "total_cost"
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "part_id": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "quantity": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "total_cost": {
+                    "type": "number"
+                  },
+                  "supplier_id": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "supplier_name": {
+                    "type": "string",
+                    "description": "Creates the supplier when the name (ignoring case and repeated spaces) is new; reuses it otherwise.",
+                    "nullable": true
+                  },
+                  "ticket_issue_id": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "serial_number": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "receipt": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  },
+                  "technician_id": {
+                    "type": "integer"
+                  },
+                  "trip_id": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "bought_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "technician_id",
+                  "description",
+                  "total_cost"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The purchase",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "technician": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "trip_id": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "trip_stop_id": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "ticket_issue": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "ticket_id": {
+                              "type": "integer"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "store_number": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "part": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "description": {
+                          "type": "string"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "example": "1.00"
+                        },
+                        "total_cost": {
+                          "type": "string",
+                          "example": "18.40"
+                        },
+                        "supplier": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "serial_number": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "bought_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "paid": {
+                          "type": "boolean"
+                        },
+                        "payment_id": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "receipts": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Attachment"
+                          }
+                        },
+                        "mistaken": {
+                          "type": "boolean"
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "technicianPurchase",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Technician purchase id."
+          }
+        ]
       }
     }
   },

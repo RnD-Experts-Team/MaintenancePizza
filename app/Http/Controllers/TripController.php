@@ -8,6 +8,7 @@ use App\Http\Requests\TripAttachmentRequest;
 use App\Http\Requests\TripIndexRequest;
 use App\Http\Requests\TripNoteRequest;
 use App\Http\Requests\TripReasonRequest;
+use App\Http\Requests\TripStopEditRequest;
 use App\Http\Requests\TripStopStoreRequest;
 use App\Http\Requests\TripStoreRequest;
 use App\Http\Requests\TripUpdateRequest;
@@ -155,6 +156,19 @@ class TripController extends Controller
     public function stopsMistaken(TripReasonRequest $request, Trip $trip, TripStop $stop): JsonResponse
     {
         $this->trips->markStopMistaken($stop, $request->validated('reason'), $this->user());
+
+        return $this->respond($trip);
+    }
+
+    /**
+     * Edit a stop: the old one is marked mistaken and the edited one takes
+     * its place (TripService::editStop). Same body as adding a stop, plus an
+     * optional `reason`.
+     */
+    public function stopsEdit(TripStopEditRequest $request, Trip $trip, TripStop $stop): JsonResponse
+    {
+        $data = $request->validated();
+        $this->trips->editStop($stop, $data, $data['reason'] ?? null, $this->user());
 
         return $this->respond($trip);
     }

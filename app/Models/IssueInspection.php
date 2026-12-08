@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\InspectionStatus;
 use App\Models\Concerns\HasNotesAndAttachments;
+use App\Models\Concerns\Revisable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class IssueInspection extends Model
 {
-    use HasNotesAndAttachments;
+    use HasNotesAndAttachments, Revisable;
 
     protected $fillable = [
         'ticket_issue_id',

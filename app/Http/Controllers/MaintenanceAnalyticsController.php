@@ -5,10 +5,11 @@ namespace App\Http\Controllers;
 use App\Http\Requests\MaintenanceAnalyticsRequest;
 use App\Services\CoverageAnalyticsService;
 use App\Services\FinanceAnalyticsService;
+use App\Services\IssueAnalyticsService;
 use App\Services\MaintenanceAnalyticsService;
 
 /**
- * GET /api/maintenance-analytics/{summary|activity|watchlist|finances|coverage}
+ * GET /api/maintenance-analytics/{summary|activity|watchlist|finances|coverage|issues}
  *
  * One route, one pizzasys rule: the sections are views of the same page,
  * split so it can load them in parallel and page the long one.
@@ -16,6 +17,7 @@ use App\Services\MaintenanceAnalyticsService;
  *   summary / activity / watchlist  how these stores' tickets are doing
  *   finances                        where the money went (docs §6)
  *   coverage                        who covers which store and issue (docs §6)
+ *   issues                          the issues reported: counts, speed, cost, parts (docs §6)
  */
 class MaintenanceAnalyticsController extends Controller
 {
@@ -23,6 +25,7 @@ class MaintenanceAnalyticsController extends Controller
         private MaintenanceAnalyticsService $analytics,
         private FinanceAnalyticsService $finances,
         private CoverageAnalyticsService $coverage,
+        private IssueAnalyticsService $issues,
     ) {
     }
 
@@ -38,6 +41,15 @@ class MaintenanceAnalyticsController extends Controller
                 $request->filled('category_id') ? $request->integer('category_id') : null,
                 $request->technicianIds(),
                 $request->filled('supplier_id') ? $request->integer('supplier_id') : null,
+            )];
+        }
+
+        if ($section === 'issues') {
+            return ['data' => $this->issues->report(
+                $request->fromDate(),
+                $request->toDate(),
+                $request->filled('stores') ? $stores->pluck('id')->map(fn ($id) => (int) $id)->all() : null,
+                $request->filled('issue_ids') ? $request->ids('issue_ids') : null,
             )];
         }
 
