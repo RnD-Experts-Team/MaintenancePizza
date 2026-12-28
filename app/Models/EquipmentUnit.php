@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\EquipmentStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -39,6 +40,16 @@ class EquipmentUnit extends Model
     public function type(): BelongsTo
     {
         return $this->belongsTo(EquipmentType::class, 'equipment_type_id')->withTrashed();
+    }
+
+    /**
+     * The extra fields it has something in, as `pivot->value`.
+     *
+     * @return BelongsToMany<EquipmentTypeField, $this>
+     */
+    public function fieldValues(): BelongsToMany
+    {
+        return $this->belongsToMany(EquipmentTypeField::class, 'equipment_unit_values')->withPivot('value');
     }
 
     /**

@@ -43036,6 +43036,21 @@
                           },
                           "units_count": {
                             "type": "integer"
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "integer"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "maxLength": 255
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -43095,6 +43110,22 @@
                     "items": {
                       "type": "integer"
                     }
+                  },
+                  "fields": {
+                    "type": "array",
+                    "description": "Replaces the list. An item with its id keeps that field.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 255
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -43149,6 +43180,21 @@
                         },
                         "units_count": {
                           "type": "integer"
+                        },
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 255
+                              }
+                            }
+                          }
                         }
                       }
                     }
@@ -43205,6 +43251,22 @@
                     "items": {
                       "type": "integer"
                     }
+                  },
+                  "fields": {
+                    "type": "array",
+                    "description": "Replaces the list. An item with its id keeps that field.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 255
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -43259,6 +43321,21 @@
                         },
                         "units_count": {
                           "type": "integer"
+                        },
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 255
+                              }
+                            }
+                          }
                         }
                       }
                     }
@@ -43822,6 +43899,26 @@
                   "notes": {
                     "type": "string",
                     "nullable": true
+                  },
+                  "details": {
+                    "type": "array",
+                    "description": "The type's extra fields: field_id, or a name, which gives every unit of the type that field. A null value clears it.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field_id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 255
+                        },
+                        "value": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -44026,6 +44123,24 @@
                               },
                               "name": {
                                 "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field_id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "string",
+                                "nullable": true
                               }
                             }
                           }
@@ -44275,6 +44390,24 @@
                           }
                         }
                       }
+                    },
+                    "details": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field_id": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
                     }
                   }
                 }
@@ -44368,6 +44501,26 @@
                   "notes": {
                     "type": "string",
                     "nullable": true
+                  },
+                  "details": {
+                    "type": "array",
+                    "description": "The type's extra fields: field_id, or a name, which gives every unit of the type that field. A null value clears it.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field_id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 255
+                        },
+                        "value": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -44572,6 +44725,24 @@
                               },
                               "name": {
                                 "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field_id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "string",
+                                "nullable": true
                               }
                             }
                           }
@@ -44884,6 +45055,24 @@
                               }
                             }
                           }
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field_id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
                         }
                       }
                     }
@@ -45148,6 +45337,24 @@
                               },
                               "name": {
                                 "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field_id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "string",
+                                "nullable": true
                               }
                             }
                           }

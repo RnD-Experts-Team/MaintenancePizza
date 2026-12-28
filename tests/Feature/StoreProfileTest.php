@@ -335,6 +335,47 @@ class StoreProfileTest extends TestCase
         $this->getJson($this->url("/equipment/{$unit}"), $this->headers())->assertJsonCount(1, 'photos');
     }
 
+    public function test_a_field_added_on_one_unit_is_on_every_unit_of_the_type_with_its_own_value(): void
+    {
+        $here = $this->unit('Walk-in Freezer', ['details' => [['name' => 'Voltage', 'value' => '208V']]]);
+        $there = $this->postJson($this->url('/equipment', $this->other), ['equipment_type_id' => $this->type('Walk-in Freezer')->id, 'name' => 'Freezer B'], $this->headers())->json('data.id');
+        $vcm = $this->unit('VCM');
+
+        $field = $this->getJson($this->url("/equipment/{$here}"), $this->headers())->assertJsonPath('details.0.value', '208V')->json('details.0.field_id');
+        $this->getJson($this->url("/equipment/{$there}", $this->other), $this->headers())
+            ->assertJsonPath('details', [['field_id' => $field, 'name' => 'Voltage', 'value' => null]]);
+        $this->getJson($this->url("/equipment/{$vcm}"), $this->headers())->assertJsonPath('details', []);
+
+        // The same name again is the same field; a field not sent is left alone.
+        $this->patchJson($this->url("/equipment/{$there}", $this->other), ['details' => [['name' => ' voltage ', 'value' => '120V'], ['name' => 'Refrigerant', 'value' => 'R-404A']]], $this->headers())
+            ->assertOk()->assertJsonPath('data.details.0', ['field_id' => $field, 'name' => 'Voltage', 'value' => '120V'])->assertJsonCount(2, 'data.details');
+        $this->patchJson($this->url("/equipment/{$here}"), ['name' => 'Freezer A'], $this->headers())->assertJsonPath('data.details.0.value', '208V');
+        $this->patchJson($this->url("/equipment/{$here}"), ['details' => [['field_id' => $field, 'value' => null]]], $this->headers())->assertJsonPath('data.details.0.value', null);
+
+        $this->patchJson($this->url("/equipment/{$vcm}"), ['details' => [['field_id' => $field, 'value' => 'x'], ['value' => 'y']]], $this->headers())
+            ->assertJsonValidationErrors(['details.0.field_id', 'details.1.name']);
+    }
+
+    public function test_a_types_fields_are_renamed_removed_and_brought_back(): void
+    {
+        $type = $this->type('Walk-in Freezer')->id;
+        $unit = $this->unit('Walk-in Freezer', ['details' => [['name' => 'Volts', 'value' => '208V'], ['name' => 'Gas', 'value' => 'R-404A']]]);
+        $volts = $this->getJson($this->url("/equipment/{$unit}"), $this->headers())->json('details.0.field_id');
+
+        $this->patchJson("/api/equipment-types/{$type}", ['fields' => [['id' => $volts, 'name' => 'Voltage'], ['name' => 'Size']]], $this->headers())
+            ->assertOk()->assertJsonPath('data.fields.*.name', ['Voltage', 'Size']);
+        $this->getJson($this->url("/equipment/{$unit}"), $this->headers())
+            ->assertJsonPath('details.*.name', ['Voltage', 'Size'])->assertJsonPath('details.0.value', '208V');
+
+        $this->patchJson("/api/equipment-types/{$type}", ['fields' => [['id' => $volts, 'name' => 'Voltage'], ['name' => 'gas']]], $this->headers())->assertOk();
+        $this->getJson($this->url("/equipment/{$unit}"), $this->headers())
+            ->assertJsonPath('details.*.name', ['Voltage', 'Gas'])->assertJsonPath('details.1.value', 'R-404A');
+
+        $this->patchJson("/api/equipment-types/{$type}", ['fields' => [['name' => 'Size'], ['name' => 'SIZE'], ['id' => 9999, 'name' => 'x']]], $this->headers())
+            ->assertJsonValidationErrors(['fields.0.name', 'fields.2.id']);
+        $this->patchJson("/api/equipment-types/{$type}", ['issue_ids' => []], $this->headers())->assertJsonCount(2, 'data.fields');
+    }
+
     public function test_bad_input_is_refused_and_another_stores_unit_is_not_found(): void
     {
         $this->postJson($this->url('/equipment'), [], $this->headers())

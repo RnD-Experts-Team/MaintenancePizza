@@ -20,7 +20,10 @@ use Illuminate\Validation\ValidationException;
  */
 class StoreEquipmentService
 {
-    public function __construct(private AttachmentService $attachments) {}
+    public function __construct(
+        private AttachmentService $attachments,
+        private EquipmentCatalogService $catalog,
+    ) {}
 
     public function setProvider(Store $store, string $utility, ?int $providerId): void
     {
@@ -54,6 +57,7 @@ class StoreEquipmentService
                 ['store_id' => $store->id, 'created_by' => Auth::id(), 'status' => $data['status'] ?? EquipmentStatus::Active->value] + $data
             );
             $this->openStay($unit, $store->id, $unit->installed_on?->toDateString());
+            $this->setDetails($unit, $data['details'] ?? []);
 
             return $unit;
         });
@@ -89,6 +93,7 @@ class StoreEquipmentService
             $unit->fill($data);
             $installedChanged = $unit->isDirty('installed_on');
             $unit->save();
+            $this->setDetails($unit, $data['details'] ?? []);
 
             if ($installedChanged) {
                 /** @var EquipmentStay $first */
@@ -145,6 +150,23 @@ class StoreEquipmentService
         abort_unless($photo->attachable_type === $unit->getMorphClass() && (int) $photo->attachable_id === $unit->id, 404);
 
         $photo->delete();
+    }
+
+    /**
+     * What the unit has in its type's extra fields. A name the type does not
+     * have yet becomes a field of every unit of that type. An empty value clears.
+     *
+     * @param  array<int, array{field_id?: int|null, name?: string|null, value?: string|null}>  $details
+     */
+    private function setDetails(EquipmentUnit $unit, array $details): void
+    {
+        $type = $unit->type()->firstOrFail();
+        foreach ($details as $detail) {
+            $id = $detail['field_id'] ?? $this->catalog->fieldNamed($type, $detail['name'])->id;
+            ($detail['value'] ?? null) === null
+                ? $unit->fieldValues()->detach($id)
+                : $unit->fieldValues()->syncWithoutDetaching([$id => ['value' => $detail['value']]]);
+        }
     }
 
     private function openStay(EquipmentUnit $unit, int $storeId, ?string $from): void

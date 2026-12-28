@@ -697,6 +697,9 @@ their status and are not in the counts.
 - `equipment_types`: code (nullable, EQ001… from the blueprint), name (unique,
   same rule), equipment_group_id, sort_order, created_by, soft deletes.
 - `equipment_type_issue`: equipment_type_id, issue_id; unique pair.
+- `equipment_type_fields`: equipment_type_id, name, created_by, soft deletes. An
+  extra field ("Voltage") that every unit of the type has, in every store.
+- `equipment_unit_values`: equipment_unit_id, equipment_type_field_id, value.
 - `equipment_units`: store_id (where it is now), equipment_type_id, name,
   manufacturer, model_number, serial_number (strings, kept exactly as typed),
   location_in_store, installed_on, warranty_until, status
@@ -711,10 +714,12 @@ their status and are not in the counts.
 - `POST utility-providers` `{utility, name}`; `PATCH utility-providers/{p}`
   `{name}`; `DELETE utility-providers/{p}` (stores that use it keep showing it)
 - `GET equipment-types` → `{data: [{id, code, name, group {id,name}, issues
-  [{id,title}], units_count}], groups: [{id,name}]}` in group then sort order
+  [{id,title}], fields [{id,name}], units_count}], groups: [{id,name}]}` in group then sort order
 - `POST equipment-types` `{name, group_id | group_name, issue_ids?: []}` (a new
   `group_name` makes the group); `PATCH equipment-types/{t}` (same fields, all
-  optional; `issue_ids` replaces the list); `DELETE equipment-types/{t}` (422
+  optional; `issue_ids` replaces the list, and so does `fields: [{id?, name}]`:
+  with its id a field is kept and renamed, a removed one hides its values until
+  the name is added again); `DELETE equipment-types/{t}` (422
   `type` while units use it)
 
 ### One store
@@ -731,12 +736,16 @@ their status and are not in the counts.
   `other_issues`: this store's reported catalog issues not covered by any unit
   it has or had (no type linked, or the equipment is not entered yet).
 - `PUT stores/{store}/providers/{utility}` `{utility_provider_id|null}`
-- `POST stores/{store}/equipment` `{equipment_type_id, name, …standard fields}`
-- `GET stores/{store}/equipment/{unit}` → unit row + notes, photos [{id, url,
+- `POST stores/{store}/equipment` `{equipment_type_id, name, …standard fields,
+  details?: [{field_id | name, value|null}]}` — a `name` the type does not have
+  becomes a field of every unit of the type; a null value clears; fields not
+  sent are left alone
+- `GET stores/{store}/equipment/{unit}` → unit row + notes, details [{field_id, name,
+  value|null}] (every field of its type), photos [{id, url,
   original_name, photo_type, created_at}], stays [{store_number, from_date,
   to_date}], linked_issues [{id,title}], shared_with [{id,name}]. Readable at any
   store the unit is or was at.
-- `PATCH stores/{store}/equipment/{unit}` — standard fields, only where it is now
+- `PATCH stores/{store}/equipment/{unit}` — standard fields and `details`, only where it is now
 - `POST stores/{store}/equipment/{unit}/move` `{store, date}` (`store` = its number) — ends the
   stay, starts one there. `POST …/replace` `{date}` — ends the stay, status
   replaced. A date before the stay began or in the future → 422 `date`.

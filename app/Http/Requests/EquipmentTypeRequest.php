@@ -6,11 +6,13 @@ use App\Models\EquipmentType;
 use App\Rules\UniqueName;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * POST equipment-types {name, group_id | group_name, issue_ids?} or PATCH
  * equipment-types/{type} (all optional; issue_ids replaces the list, deleted
- * catalog issues allowed since they stay linked).
+ * catalog issues allowed since they stay linked; fields replaces the list, an
+ * item with its id keeps that field).
  */
 class EquipmentTypeRequest extends FormRequest
 {
@@ -39,6 +41,9 @@ class EquipmentTypeRequest extends FormRequest
             'group_name' => ['nullable', 'string', 'max:255'],
             'issue_ids' => ['sometimes', 'array'],
             'issue_ids.*' => ['integer', 'distinct', 'exists:issues,id'],
+            'fields' => ['sometimes', 'array'],
+            'fields.*.id' => ['nullable', 'integer', 'distinct', Rule::exists('equipment_type_fields', 'id')->where('equipment_type_id', $type?->id)->whereNull('deleted_at')],
+            'fields.*.name' => ['required', 'string', 'max:255', 'distinct:ignore_case'],
         ];
     }
 }

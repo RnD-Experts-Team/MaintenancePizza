@@ -12,7 +12,8 @@ use Illuminate\Validation\Rule;
 /**
  * POST stores/{store}/equipment, or PATCH stores/{store}/equipment/{unit}
  * (every field optional; only where the unit is now). Model and serial numbers
- * are strings, kept as typed.
+ * are strings, kept as typed. `details` are the extra fields of its type: one
+ * it has (field_id), or a name, which gives every unit of the type that field.
  */
 class EquipmentUnitRequest extends FormRequest
 {
@@ -59,6 +60,11 @@ class EquipmentUnitRequest extends FormRequest
             'warranty_until' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'status' => ['sometimes', 'nullable', $status],
             'notes' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'details' => ['sometimes', 'array'],
+            'details.*.field_id' => ['nullable', 'integer', 'distinct', Rule::exists('equipment_type_fields', 'id')
+                ->where('equipment_type_id', $this->input('equipment_type_id', $unit?->equipment_type_id))->whereNull('deleted_at')],
+            'details.*.name' => ['required_without:details.*.field_id', 'nullable', 'string', 'max:255', 'distinct:ignore_case'],
+            'details.*.value' => ['nullable', 'string', 'max:5000'],
         ];
     }
 }

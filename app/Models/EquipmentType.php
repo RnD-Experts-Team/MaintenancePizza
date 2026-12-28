@@ -35,6 +35,16 @@ class EquipmentType extends Model
         return $this->belongsToMany(Issue::class, 'equipment_type_issue')->withTrashed()->orderBy('issues.title')->orderBy('issues.id');
     }
 
+    /**
+     * Oldest first.
+     *
+     * @return HasMany<EquipmentTypeField, $this>
+     */
+    public function fields(): HasMany
+    {
+        return $this->hasMany(EquipmentTypeField::class)->orderBy('id');
+    }
+
     /** @return HasMany<EquipmentUnit, $this> */
     public function units(): HasMany
     {

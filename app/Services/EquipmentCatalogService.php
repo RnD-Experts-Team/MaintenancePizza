@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\EquipmentGroup;
 use App\Models\EquipmentType;
+use App\Models\EquipmentTypeField;
 use App\Models\UtilityProvider;
 use App\Support\NameKey;
 use Illuminate\Support\Facades\Auth;
@@ -71,7 +72,7 @@ class EquipmentCatalogService
         $groups = EquipmentGroup::query()->orderBy('sort_order')->orderBy('id')->get();
         $position = $groups->pluck('id')->flip();
 
-        $types = EquipmentType::query()->with(['group', 'issues'])->withCount('units')->get()
+        $types = EquipmentType::query()->with(['group', 'issues', 'fields'])->withCount('units')->get()
             ->sortBy([
                 fn (EquipmentType $a, EquipmentType $b) => $position[$a->equipment_group_id] <=> $position[$b->equipment_group_id],
                 fn (EquipmentType $a, EquipmentType $b) => [$a->sort_order, $a->id] <=> [$b->sort_order, $b->id],
@@ -97,6 +98,9 @@ class EquipmentCatalogService
             $this->putInGroup($type, $data);
             $type->save();
             $type->issues()->sync($data['issue_ids'] ?? []);
+            if (array_key_exists('fields', $data)) {
+                $this->setFields($type, $data['fields']);
+            }
 
             return $type;
         });
@@ -117,6 +121,9 @@ class EquipmentCatalogService
             if (array_key_exists('issue_ids', $data)) {
                 $type->issues()->sync($data['issue_ids'] ?? []);
             }
+            if (array_key_exists('fields', $data)) {
+                $this->setFields($type, $data['fields']);
+            }
         });
 
         return $this->showType($type);
@@ -129,6 +136,34 @@ class EquipmentCatalogService
         }
 
         $type->delete();
+    }
+
+    /** The type's field of this name: the one it has, a removed one brought back, or a new one. */
+    public function fieldNamed(EquipmentType $type, string $name): EquipmentTypeField
+    {
+        $field = $type->fields()->withTrashed()->where('name_key', NameKey::of($name))->reorder()->orderBy('deleted_at')->first()
+            ?? $type->fields()->create(['name' => $name, 'created_by' => Auth::id()]);
+        if ($field->trashed()) {
+            $field->restore();
+        }
+
+        return $field;
+    }
+
+    /**
+     * Replaces the type's fields: one with an id is kept and renamed, one
+     * without is added, and any not listed is removed.
+     *
+     * @param  array<int, array{id?: int|null, name: string}>  $fields
+     */
+    private function setFields(EquipmentType $type, array $fields): void
+    {
+        $type->fields()->whereNotIn('id', array_filter(array_column($fields, 'id')))->delete();
+        foreach ($fields as $field) {
+            isset($field['id'])
+                ? $type->fields()->findOrFail($field['id'])->update(['name' => $field['name']])
+                : $this->fieldNamed($type, $field['name']);
+        }
     }
 
     /**
@@ -161,7 +196,7 @@ class EquipmentCatalogService
     /** @return array<string, mixed> */
     private function showType(EquipmentType $type): array
     {
-        return $this->presentType($type->load(['group', 'issues'])->loadCount('units'));
+        return $this->presentType($type->load(['group', 'issues', 'fields'])->loadCount('units'));
     }
 
     /** @return array<string, mixed> */
@@ -173,6 +208,7 @@ class EquipmentCatalogService
             'name' => $type->name,
             'group' => ['id' => $type->group->id, 'name' => $type->group->name],
             'issues' => $type->issues->map(fn ($i) => ['id' => $i->id, 'title' => $i->title])->values()->all(),
+            'fields' => $type->fields->map(fn (EquipmentTypeField $f) => ['id' => $f->id, 'name' => $f->name])->values()->all(),
             'units_count' => (int) $type->units_count,
         ];
     }

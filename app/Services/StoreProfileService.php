@@ -6,6 +6,7 @@ use App\Enums\IssueStatus;
 use App\Enums\Utility;
 use App\Models\Attachment;
 use App\Models\EquipmentStay;
+use App\Models\EquipmentTypeField;
 use App\Models\EquipmentUnit;
 use App\Models\Store;
 use App\Models\StoreProvider;
@@ -87,6 +88,7 @@ class StoreProfileService
 
         return $this->row($unit, $store, $mine, $rows) + [
             'notes' => $unit->notes,
+            'details' => $this->details($unit),
             'photos' => $unit->attachments->map(fn (Attachment $a) => $this->presentPhoto($a))->values()->all(),
             'stays' => $unit->stays->map(fn (EquipmentStay $s) => [
                 'store_number' => $s->store->store_number,
@@ -101,6 +103,18 @@ class StoreProfileService
                 ->values()
                 ->all(),
         ];
+    }
+
+    /**
+     * Every extra field of its type, with what this unit has in it.
+     *
+     * @return array<int, array{field_id: int, name: string, value: string|null}>
+     */
+    private function details(EquipmentUnit $unit): array
+    {
+        $values = $unit->fieldValues->pluck('pivot.value', 'id');
+
+        return $unit->type->fields->map(fn (EquipmentTypeField $f) => ['field_id' => $f->id, 'name' => $f->name, 'value' => $values[$f->id] ?? null])->values()->all();
     }
 
     /** The unit's ticket issues at this store, newest first. */
