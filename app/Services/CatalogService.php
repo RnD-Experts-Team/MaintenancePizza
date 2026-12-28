@@ -657,6 +657,16 @@ class CatalogService
         ];
     }
 
+    /**
+     * The short form of anything with a name: what a row on another record shows.
+     *
+     * @return array{id: int, name: string}
+     */
+    public function presentNamed(Model $model): array
+    {
+        return ['id' => $model->id, 'name' => $model->name];
+    }
+
     // ---------------------------------------------------------------- Helpers
 
     /**

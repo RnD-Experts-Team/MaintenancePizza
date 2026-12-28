@@ -660,3 +660,128 @@ live payment → 422 `status`: edit the payment instead.
 
 - Tickets can no longer be deleted (`DELETE stores/{store}/tickets/{ticket}` removed).
 - `GET maintenance-analytics/finances` takes `technician_ids[]` (several technicians together); `technician_id` still works for one.
+
+---------------------------------------------------------------------------
+
+## 8. Store profile (providers, equipment, issue history)
+
+What each store has: who provides its utilities, and every piece of equipment
+that is or was there. Paths use the store number, as everywhere.
+
+**How issues reach equipment.** Nothing is picked per ticket. A catalog issue
+("Oven") is linked to the equipment types it affects ("Conveyor Pizza Oven");
+the links are seeded once and the MOS edits them. A unit's issues are the
+ticket issues at its store whose catalog issue is linked to its type, reported
+while the unit was there. So old tickets count from the first day, and changing
+a link changes the history straight away. When a store has several units of a
+type at the same time, a ticket shows on each of them: `shared_with` names the
+others, and a store total counts it once.
+
+**Stays.** `equipment_stays` is one row per period a unit spent at a store
+(`from_date`, `to_date`; null from = since before we recorded it, null to = still
+there). It gives the store's past equipment, keeps the history of a moved unit,
+and stops a new machine taking the problems of the one it replaced. The first
+stay's `from_date` follows the installation date.
+
+An issue belongs to a stay when `from_date <= its day <= to_date` (null = open
+end). Issues of deleted tickets never count. Cancelled ones are listed with
+their status and are not in the counts.
+
+### Tables
+`utilities` is a fixed enum: internet, water, gas, power, waste.
+- `utility_providers`: utility, name (unique within the utility, ignoring
+  capitals and repeated spaces), created_by, soft deletes.
+- `store_providers`: store_id, utility, utility_provider_id; unique
+  (store_id, utility).
+- `equipment_groups`: name (unique, same rule), sort_order.
+- `equipment_types`: code (nullable, EQ001… from the blueprint), name (unique,
+  same rule), equipment_group_id, sort_order, created_by, soft deletes.
+- `equipment_type_issue`: equipment_type_id, issue_id; unique pair.
+- `equipment_units`: store_id (where it is now), equipment_type_id, name,
+  manufacturer, model_number, serial_number (strings, kept exactly as typed),
+  location_in_store, installed_on, warranty_until, status
+  (active|out_of_service|in_storage|replaced, default active), notes (text),
+  created_by, soft deletes.
+- `equipment_stays`: equipment_unit_id, store_id, from_date, to_date, created_by.
+- Photos are `attachments` on the unit with a nullable `photo_type`
+  (full_view|serial_tag|connections|additional).
+
+### Catalog
+- `GET utility-providers?utility=` → `[{id, utility, name}]`
+- `POST utility-providers` `{utility, name}`; `PATCH utility-providers/{p}`
+  `{name}`; `DELETE utility-providers/{p}` (stores that use it keep showing it)
+- `GET equipment-types` → `{data: [{id, code, name, group {id,name}, issues
+  [{id,title}], units_count}], groups: [{id,name}]}` in group then sort order
+- `POST equipment-types` `{name, group_id | group_name, issue_ids?: []}` (a new
+  `group_name` makes the group); `PATCH equipment-types/{t}` (same fields, all
+  optional; `issue_ids` replaces the list); `DELETE equipment-types/{t}` (422
+  `type` while units use it)
+
+### One store
+- `GET stores/{store}/profile` →
+  `{store_number, providers: [{utility, label, provider {id,name}|null}] (all
+  five, in order), equipment: [unit row] (there now), past_equipment: [unit row
+  + stay] (stays that ended), other_issues: [{issue_id, title, count,
+  last_reported_at}], issues_total}`.
+  Unit row: id, name, type {id,name}, group {id,name}, manufacturer,
+  model_number, serial_number, location_in_store, status {value,label},
+  installed_on, warranty_until, photo_url|null (full view first),
+  issues_count, open_issues_count, last_issue {ticket_id, title, reported_at}|null,
+  stay {from_date, to_date, moved_to|null}.
+  `other_issues`: this store's reported catalog issues not covered by any unit
+  it has or had (no type linked, or the equipment is not entered yet).
+- `PUT stores/{store}/providers/{utility}` `{utility_provider_id|null}`
+- `POST stores/{store}/equipment` `{equipment_type_id, name, …standard fields}`
+- `GET stores/{store}/equipment/{unit}` → unit row + notes, photos [{id, url,
+  original_name, photo_type, created_at}], stays [{store_number, from_date,
+  to_date}], linked_issues [{id,title}], shared_with [{id,name}]. Readable at any
+  store the unit is or was at.
+- `PATCH stores/{store}/equipment/{unit}` — standard fields, only where it is now
+- `POST stores/{store}/equipment/{unit}/move` `{store, date}` (`store` = its number) — ends the
+  stay, starts one there. `POST …/replace` `{date}` — ends the stay, status
+  replaced. A date before the stay began or in the future → 422 `date`.
+- `DELETE stores/{store}/equipment/{unit}` — entered by mistake
+- `POST stores/{store}/equipment/{unit}/photos` `{photo_type, files[]}` (images,
+  10 MB each); `DELETE …/photos/{attachment}`
+- `GET stores/{store}/equipment/{unit}/issues?open_only=&per_page=&page=` →
+  paginated, newest first: {ticket_issue_id, ticket_id, title, description (160),
+  status {value,label}, priority {value,label}, reported_at, closed_at,
+  work_performed, technicians [{id,name}]}
+- `GET stores/{store}/equipment/{unit}/costs` — MOS: `{total, by_issue:
+  [{ticket_issue_id, total}]}`, the same cost rules as §6 issues. Its own path so
+  the read a store manager gets never carries money.
+
+No account numbers, passwords or access codes are stored here.
+
+### Settled while building
+- **Store-scoped reads.** Everything under `stores/{store}` counts and lists
+  only that store's tickets, during the unit's stays there. A moved unit shows
+  its earlier issues and costs on the earlier store's URL (see `stays`).
+- **Writes** (PATCH, move, replace, delete, photos) are 404 anywhere but the
+  store the unit is at now (for a replaced unit, the one it was last at).
+- **Responses.** Reads are the shapes above, unwrapped. Every write answers
+  `{data: …}` (201 on create): the provider, the type, the store's
+  `{utility, label, provider}`, the unit as `GET …/{unit}` gives it (after a
+  move, as the store it left sees it), or the new photos. Deletes are 204.
+- Every unit row has `stay` (the open stay here, else the latest one that
+  ended). `past_equipment` has each unit once: those with no open stay here.
+  A unit that left and came back is in `equipment` only.
+- `issues_total`: non-cancelled ticket issues at the store that have a catalog
+  issue, each once (= those on any unit + the `other_issues` counts). Typed-in
+  "other" issues are in neither. `other_issues` is per ticket issue, so one
+  reported before a machine was installed appears there.
+- `shared_with`: units that list at least one of the same ticket issues at
+  this store, of any type (Walk-in and Upright Freezer both take "Freezer").
+- `priority` on an issue row is the assigned priority, else the submitted one.
+  `per_page` is 1–50 (default 10); the page is Laravel's flat paginator
+  (`data`, `total`, …), as the store's issue history.
+- `costs` covers every listed ticket issue, cancelled ones included, zeros too.
+  A ticket shared by two units shows its full cost on each.
+- `installed_on` cannot be in the future, nor after the unit left its first
+  store. `status` cannot be set to `replaced` by POST/PATCH; PATCHing a
+  replaced unit to another status undoes the replacement (its stay reopens). PATCH also takes `equipment_type_id`.
+- Move and replace of a replaced unit → 422 `status`.
+- Deleted providers and types have no restore route: adding the same name again
+  brings the old one back. A new `group_name` that already exists reuses that
+  group. `units_count` counts every unit not deleted, replaced ones included.
+- A replaced photo (`attachments/{a}/edit`) keeps its `photo_type`.
