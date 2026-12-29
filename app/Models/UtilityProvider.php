@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Enums\Utility;
 use App\Models\Concerns\HasUniqueName;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /** A company (or the city) that supplies one utility. */
@@ -14,11 +14,9 @@ class UtilityProvider extends Model
 
     protected $fillable = ['utility', 'name', 'created_by'];
 
-    /**
-     * @return array<string, string>
-     */
-    protected function casts(): array
+    /** @return HasMany<StoreProvider, $this> */
+    public function stores(): HasMany
     {
-        return ['utility' => Utility::class];
+        return $this->hasMany(StoreProvider::class);
     }
 }

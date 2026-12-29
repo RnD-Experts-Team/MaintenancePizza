@@ -688,12 +688,16 @@ end). Issues of deleted tickets never count. Cancelled ones are listed with
 their status and are not in the counts.
 
 ### Tables
-`utilities` is a fixed enum: internet, water, gas, power, waste.
+- `utilities`: code (internet, water, gas, power, waste to start; made from the
+  name for a new one, never changes), name (unique, ignoring capitals and
+  repeated spaces), sort_order, created_by, soft deletes. The `utility` of the
+  next two tables is its code. A deleted one leaves every store's profile;
+  adding the name again brings it back with its providers and the stores' picks.
 - `utility_providers`: utility, name (unique within the utility, ignoring
   capitals and repeated spaces), created_by, soft deletes.
 - `store_providers`: store_id, utility, utility_provider_id; unique
   (store_id, utility).
-- `equipment_groups`: name (unique, same rule), sort_order.
+- `equipment_groups`: name (unique, same rule), sort_order, soft deletes.
 - `equipment_types`: code (nullable, EQ001… from the blueprint), name (unique,
   same rule), equipment_group_id, sort_order, created_by, soft deletes.
 - `equipment_type_issue`: equipment_type_id, issue_id; unique pair.
@@ -710,6 +714,11 @@ their status and are not in the counts.
   (full_view|serial_tag|connections|additional).
 
 ### Catalog
+- `GET utilities` → `[{utility, label, providers [{id, name, stores_count}]}]`
+  (`utility` is the code)
+- `POST utilities` `{name}`; `PATCH utilities/{code}` `{name}`; `DELETE utilities/{code}`
+- `PATCH equipment-groups/{g}` `{name}`; `DELETE equipment-groups/{g}` (422
+  `group` while types are in it). A group is added by naming it on a type.
 - `GET utility-providers?utility=` → `[{id, utility, name}]`
 - `POST utility-providers` `{utility, name}`; `PATCH utility-providers/{p}`
   `{name}`; `DELETE utility-providers/{p}` (stores that use it keep showing it)
@@ -724,8 +733,8 @@ their status and are not in the counts.
 
 ### One store
 - `GET stores/{store}/profile` →
-  `{store_number, providers: [{utility, label, provider {id,name}|null}] (all
-  five, in order), equipment: [unit row] (there now), past_equipment: [unit row
+  `{store_number, providers: [{utility, label, provider {id,name}|null}] (every
+  utility, in order), equipment: [unit row] (there now), past_equipment: [unit row
   + stay] (stays that ended), other_issues: [{issue_id, title, count,
   last_reported_at}], issues_total}`.
   Unit row: id, name, type {id,name}, group {id,name}, manufacturer,

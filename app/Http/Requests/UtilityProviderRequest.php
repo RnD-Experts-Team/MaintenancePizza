@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\Utility;
 use App\Models\UtilityProvider;
 use App\Rules\UniqueName;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -30,11 +29,11 @@ class UtilityProviderRequest extends FormRequest
         $provider = $this->route('provider');
 
         $where = $provider !== null
-            ? ['utility' => $provider->utility->value]
+            ? ['utility' => $provider->utility]
             : ['utility' => (string) $this->input('utility'), 'deleted_at' => null];
 
         return [
-            ...($provider === null ? ['utility' => ['bail', 'required', 'string', Rule::enum(Utility::class)]] : []),
+            ...($provider === null ? ['utility' => ['bail', 'required', 'string', Rule::exists('utilities', 'code')->whereNull('deleted_at')]] : []),
             'name' => ['bail', 'required', 'string', 'max:255', new UniqueName('utility_providers', 'provider', $provider?->id, $where)],
         ];
     }

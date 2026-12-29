@@ -37,7 +37,7 @@ class EquipmentTypeRequest extends FormRequest
                 $type?->id,
                 $type === null ? ['deleted_at' => null] : [],
             )],
-            'group_id' => [...$sometimes, 'nullable', ...($type === null ? ['required_without:group_name'] : []), 'integer', 'exists:equipment_groups,id'],
+            'group_id' => [...$sometimes, 'nullable', ...($type === null ? ['required_without:group_name'] : []), 'integer', Rule::exists('equipment_groups', 'id')->whereNull('deleted_at')],
             'group_name' => ['nullable', 'string', 'max:255'],
             'issue_ids' => ['sometimes', 'array'],
             'issue_ids.*' => ['integer', 'distinct', 'exists:issues,id'],

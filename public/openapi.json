@@ -42730,6 +42730,321 @@
         ]
       }
     },
+    "/utilities": {
+      "get": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "List utilities and their providers",
+        "operationId": "listUtilities",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "utility": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "providers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "stores_count": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Add a utility",
+        "description": "Every store then has it. Adding the name of a deleted one brings it back.",
+        "operationId": "createUtility",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "utility": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/utilities/{utility}": {
+      "patch": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Rename a utility",
+        "operationId": "updateUtility",
+        "parameters": [
+          {
+            "name": "utility",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "utility": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Delete a utility",
+        "description": "It leaves every store's profile until the name is added again.",
+        "operationId": "deleteUtility",
+        "parameters": [
+          {
+            "name": "utility",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/equipment-groups/{group}": {
+      "patch": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Rename an equipment group",
+        "operationId": "updateEquipmentGroup",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Delete an equipment group",
+        "description": "422 `group` while equipment types are in it.",
+        "operationId": "deleteEquipmentGroup",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
     "/utility-providers": {
       "get": {
         "tags": [
@@ -42743,13 +43058,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "internet",
-                "water",
-                "gas",
-                "power",
-                "waste"
-              ]
+              "description": "The code of a utility"
             }
           }
         ],
@@ -42768,13 +43077,7 @@
                       },
                       "utility": {
                         "type": "string",
-                        "enum": [
-                          "internet",
-                          "water",
-                          "gas",
-                          "power",
-                          "waste"
-                        ]
+                        "description": "The code of a utility"
                       },
                       "name": {
                         "type": "string"
@@ -42810,13 +43113,7 @@
                 "properties": {
                   "utility": {
                     "type": "string",
-                    "enum": [
-                      "internet",
-                      "water",
-                      "gas",
-                      "power",
-                      "waste"
-                    ]
+                    "description": "The code of a utility"
                   },
                   "name": {
                     "type": "string"
@@ -42842,13 +43139,7 @@
                         },
                         "utility": {
                           "type": "string",
-                          "enum": [
-                            "internet",
-                            "water",
-                            "gas",
-                            "power",
-                            "waste"
-                          ]
+                          "description": "The code of a utility"
                         },
                         "name": {
                           "type": "string"
@@ -42920,13 +43211,7 @@
                         },
                         "utility": {
                           "type": "string",
-                          "enum": [
-                            "internet",
-                            "water",
-                            "gas",
-                            "power",
-                            "waste"
-                          ]
+                          "description": "The code of a utility"
                         },
                         "name": {
                           "type": "string"
@@ -43421,13 +43706,7 @@
                         "properties": {
                           "utility": {
                             "type": "string",
-                            "enum": [
-                              "internet",
-                              "water",
-                              "gas",
-                              "power",
-                              "waste"
-                            ]
+                            "description": "The code of a utility"
                           },
                           "label": {
                             "type": "string"
@@ -43741,13 +44020,7 @@
             "required": true,
             "schema": {
               "type": "string",
-              "enum": [
-                "internet",
-                "water",
-                "gas",
-                "power",
-                "waste"
-              ]
+              "description": "The code of a utility"
             }
           }
         ],
@@ -43783,13 +44056,7 @@
                       "properties": {
                         "utility": {
                           "type": "string",
-                          "enum": [
-                            "internet",
-                            "water",
-                            "gas",
-                            "power",
-                            "waste"
-                          ]
+                          "description": "The code of a utility"
                         },
                         "label": {
                           "type": "string"

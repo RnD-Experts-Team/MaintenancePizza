@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\Utility;
 use App\Http\Requests\EquipmentIssuesRequest;
 use App\Http\Requests\EquipmentUnitRequest;
 use App\Http\Requests\MoveEquipmentRequest;
@@ -12,6 +11,7 @@ use App\Http\Requests\StoreEquipmentPhotoRequest;
 use App\Models\Attachment;
 use App\Models\EquipmentUnit;
 use App\Models\Store;
+use App\Models\Utility;
 use App\Services\StoreEquipmentService;
 use App\Services\StoreProfileService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -34,9 +34,9 @@ class StoreProfileController extends Controller
     public function setProvider(SetStoreProviderRequest $request, Store $store, Utility $utility): array
     {
         $id = $request->validated('utility_provider_id');
-        $this->equipment->setProvider($store, $utility->value, $id === null ? null : (int) $id);
+        $this->equipment->setProvider($store, $utility->code, $id === null ? null : (int) $id);
 
-        return ['data' => collect($this->profiles->providers($store))->firstWhere('utility', $utility->value)];
+        return ['data' => collect($this->profiles->providers($store))->firstWhere('utility', $utility->code)];
     }
 
     public function unitsStore(EquipmentUnitRequest $request, Store $store): JsonResponse

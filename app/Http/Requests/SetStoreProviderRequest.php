@@ -26,7 +26,7 @@ class SetStoreProviderRequest extends FormRequest
     {
         /** @var Store $store */
         $store = $this->route('store');
-        $utility = $this->route('utility')->value;
+        $utility = $this->route('utility')->code;
         $current = StoreProvider::query()->where('store_id', $store->id)->where('utility', $utility)->value('utility_provider_id');
 
         return [

@@ -139,10 +139,16 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
     | store. NOT scopeBindings(): a unit can be read at a store it has left, so
     | the service checks the unit belongs.
     */
+    Route::get('utilities', [EquipmentCatalogController::class, 'utilitiesIndex'])->name('utilities.index');
+    Route::post('utilities', [EquipmentCatalogController::class, 'utilitiesStore'])->name('utilities.store');
+    Route::patch('utilities/{utility}', [EquipmentCatalogController::class, 'utilitiesUpdate'])->name('utilities.update');
+    Route::delete('utilities/{utility}', [EquipmentCatalogController::class, 'utilitiesDestroy'])->name('utilities.destroy');
     Route::get('utility-providers', [EquipmentCatalogController::class, 'providersIndex'])->name('utility-providers.index');
     Route::post('utility-providers', [EquipmentCatalogController::class, 'providersStore'])->name('utility-providers.store');
     Route::patch('utility-providers/{provider}', [EquipmentCatalogController::class, 'providersUpdate'])->name('utility-providers.update');
     Route::delete('utility-providers/{provider}', [EquipmentCatalogController::class, 'providersDestroy'])->name('utility-providers.destroy');
+    Route::patch('equipment-groups/{group}', [EquipmentCatalogController::class, 'groupsUpdate'])->name('equipment-groups.update');
+    Route::delete('equipment-groups/{group}', [EquipmentCatalogController::class, 'groupsDestroy'])->name('equipment-groups.destroy');
     Route::get('equipment-types', [EquipmentCatalogController::class, 'typesIndex'])->name('equipment-types.index');
     Route::post('equipment-types', [EquipmentCatalogController::class, 'typesStore'])->name('equipment-types.store');
     Route::patch('equipment-types/{type}', [EquipmentCatalogController::class, 'typesUpdate'])->name('equipment-types.update');

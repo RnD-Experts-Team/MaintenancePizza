@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\IssueStatus;
-use App\Enums\Utility;
 use App\Models\Attachment;
 use App\Models\EquipmentStay;
 use App\Models\EquipmentTypeField;
@@ -11,6 +10,7 @@ use App\Models\EquipmentUnit;
 use App\Models\Store;
 use App\Models\StoreProvider;
 use App\Models\TicketIssue;
+use App\Models\Utility;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -178,21 +178,21 @@ class StoreProfileService
         ];
     }
 
-    /** @return array<int, array<string, mixed>> all five, in order */
+    /** @return array<int, array<string, mixed>> every utility, in order */
     public function providers(Store $store): array
     {
         $chosen = StoreProvider::query()->where('store_id', $store->id)->with('provider')->get()
-            ->keyBy(fn (StoreProvider $p) => $p->utility->value);
+            ->keyBy(fn (StoreProvider $p) => $p->utility);
 
-        return array_map(function (Utility $utility) use ($chosen) {
-            $provider = $chosen->get($utility->value)?->provider;
+        return Utility::query()->orderBy('sort_order')->orderBy('id')->get()->map(function (Utility $utility) use ($chosen) {
+            $provider = $chosen->get($utility->code)?->provider;
 
             return [
-                'utility' => $utility->value,
-                'label' => $utility->label(),
+                'utility' => $utility->code,
+                'label' => $utility->name,
                 'provider' => $provider === null ? null : $this->catalog->presentNamed($provider),
             ];
-        }, Utility::cases());
+        })->all();
     }
 
     // --------------------------------------------------------------- Matching

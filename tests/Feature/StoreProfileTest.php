@@ -144,6 +144,57 @@ class StoreProfileTest extends TestCase
             ->assertCreated()->assertJsonPath('data.id', $id);
     }
 
+    public function test_utilities_are_added_renamed_deleted_and_brought_back(): void
+    {
+        $this->patchJson('/api/utilities/power', ['name' => 'Electricity'], $this->headers())
+            ->assertOk()->assertJsonPath('data', ['utility' => 'power', 'label' => 'Electricity']);
+        $this->patchJson('/api/utilities/power', ['name' => ' water '], $this->headers())
+            ->assertUnprocessable()->assertJsonValidationErrors('name');
+        $this->postJson('/api/utilities', ['name' => 'WATER'], $this->headers())->assertUnprocessable()->assertJsonValidationErrors('name');
+        $this->postJson('/api/utilities', ['name' => 'Pest Control'], $this->headers())
+            ->assertCreated()->assertJsonPath('data', ['utility' => 'pest_control', 'label' => 'Pest Control']);
+        // Nothing to make a code from, and a code that is taken.
+        $this->postJson('/api/utilities', ['name' => '!!!'], $this->headers())->assertCreated()->assertJsonPath('data.utility', 'utility_7');
+        $this->postJson('/api/utilities', ['name' => 'Pest-control'], $this->headers())->assertCreated()->assertJsonPath('data.utility', 'utility_8');
+
+        $orkin = $this->postJson('/api/utility-providers', ['utility' => 'pest_control', 'name' => 'Orkin'], $this->headers())->assertCreated()->json('data.id');
+        $this->putJson($this->url('/providers/pest_control'), ['utility_provider_id' => $orkin], $this->headers())
+            ->assertOk()->assertJsonPath('data.label', 'Pest Control')->assertJsonPath('data.provider.name', 'Orkin');
+        $row = collect($this->getJson('/api/utilities', $this->headers())->assertOk()->json())->firstWhere('utility', 'pest_control');
+        $this->assertSame([['id' => $orkin, 'name' => 'Orkin', 'stores_count' => 1]], $row['providers']);
+
+        $this->deleteJson('/api/utilities/pest_control', [], $this->headers())->assertNoContent();
+        $this->assertNotContains('pest_control', array_column($this->profile()['providers'], 'utility'));
+        $this->putJson($this->url('/providers/pest_control'), ['utility_provider_id' => $orkin], $this->headers())->assertNotFound();
+        $this->postJson('/api/utility-providers', ['utility' => 'pest_control', 'name' => 'Terminix'], $this->headers())
+            ->assertUnprocessable()->assertJsonValidationErrors('utility');
+
+        $this->postJson('/api/utilities', ['name' => 'pest control'], $this->headers())->assertCreated()->assertJsonPath('data.utility', 'pest_control');
+        $this->assertSame('Orkin', collect($this->profile()['providers'])->firstWhere('utility', 'pest_control')['provider']['name']);
+    }
+
+    public function test_equipment_groups_are_renamed_and_deleted_only_when_empty(): void
+    {
+        $slush = $this->postJson('/api/equipment-types', ['name' => 'Slush Machine', 'group_name' => 'Drinks'], $this->headers())->assertCreated();
+        $type = $slush->json('data.id');
+        $group = $slush->json('data.group.id');
+
+        $this->patchJson("/api/equipment-groups/{$group}", ['name' => 'Beverages'], $this->headers())->assertOk()->assertJsonPath('data.name', 'Beverages');
+        $this->patchJson("/api/equipment-groups/{$group}", ['name' => 'refrigeration'], $this->headers())
+            ->assertUnprocessable()->assertJsonValidationErrors('name');
+        $this->deleteJson("/api/equipment-groups/{$group}", [], $this->headers())->assertUnprocessable()->assertJsonValidationErrors('group');
+
+        $this->deleteJson("/api/equipment-types/{$type}", [], $this->headers())->assertNoContent();
+        $this->deleteJson("/api/equipment-groups/{$group}", [], $this->headers())->assertNoContent();
+        $this->assertNotContains($group, $this->getJson('/api/equipment-types', $this->headers())->assertOk()->json('groups.*.id'));
+        $this->postJson('/api/equipment-types', ['name' => 'Juicer', 'group_id' => $group], $this->headers())
+            ->assertUnprocessable()->assertJsonValidationErrors('group_id');
+
+        // Both names are still their own: the type and its group come back.
+        $this->postJson('/api/equipment-types', ['name' => 'Slush Machine', 'group_name' => 'beverages'], $this->headers())
+            ->assertCreated()->assertJsonPath('data.id', $type)->assertJsonPath('data.group.id', $group);
+    }
+
     public function test_a_store_provider_is_set_and_cleared_and_stays_after_the_provider_is_deleted(): void
     {
         $spectrum = UtilityProvider::query()->where('name', 'Spectrum')->firstOrFail();

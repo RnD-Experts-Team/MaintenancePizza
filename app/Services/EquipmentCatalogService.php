@@ -5,21 +5,71 @@ namespace App\Services;
 use App\Models\EquipmentGroup;
 use App\Models\EquipmentType;
 use App\Models\EquipmentTypeField;
+use App\Models\Utility;
 use App\Models\UtilityProvider;
 use App\Support\NameKey;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The two catalogs behind the store profile (docs/MAINTENANCE.md §8): utility
- * providers, and equipment types with the catalog issues that affect them.
+ * The two catalogs behind the store profile (docs/MAINTENANCE.md §8): utilities
+ * with their providers, and equipment types by group with the catalog issues
+ * that affect them.
  *
- * Neither has a restore route, so adding the name of a deleted provider or
- * type brings that one back (the name is still its own).
+ * Nothing here has a restore route, so adding a deleted name brings that one
+ * back (the name is still its own).
  */
 class EquipmentCatalogService
 {
+    // ------------------------------------------------------------- Utilities
+
+    /** @return array<int, array<string, mixed>> every utility in order, with its providers */
+    public function utilities(): array
+    {
+        return Utility::query()->with(['providers' => fn ($q) => $q->withCount('stores')])
+            ->orderBy('sort_order')->orderBy('id')->get()
+            ->map(fn (Utility $u) => $this->presentUtility($u) + [
+                'providers' => $u->providers->map(fn (UtilityProvider $p) => [
+                    'id' => $p->id, 'name' => $p->name, 'stores_count' => (int) $p->stores_count,
+                ])->all(),
+            ])
+            ->all();
+    }
+
+    /**
+     * A deleted utility comes back with its providers and what stores had.
+     *
+     * @return array{utility: string, label: string}
+     */
+    public function createUtility(string $name): array
+    {
+        $utility = Utility::onlyTrashed()->where('name_key', NameKey::of($name))->first()
+            ?? new Utility(['code' => $this->utilityCode($name), 'created_by' => Auth::id()]);
+        $utility->fill(['name' => $name, 'sort_order' => (int) Utility::query()->max('sort_order') + 1]);
+        $utility->deleted_at = null;
+        $utility->save();
+
+        return $this->presentUtility($utility);
+    }
+
+    /** @return array{utility: string, label: string} */
+    public function presentUtility(Utility $utility): array
+    {
+        return ['utility' => $utility->code, 'label' => $utility->name];
+    }
+
+    /** From the name; numbered when that is taken or the name has no Latin letters. */
+    private function utilityCode(string $name): string
+    {
+        $code = Str::limit(Str::slug($name, '_'), 20, '');
+
+        return $code !== '' && ! Utility::withTrashed()->where('code', $code)->exists()
+            ? $code
+            : 'utility_'.((int) Utility::withTrashed()->max('id') + 1);
+    }
+
     // ------------------------------------------------------------- Providers
 
     /** @return array<int, array<string, mixed>> */
@@ -57,7 +107,32 @@ class EquipmentCatalogService
     /** @return array{id: int, utility: string, name: string} */
     public function presentProvider(UtilityProvider $provider): array
     {
-        return ['id' => $provider->id, 'utility' => $provider->utility->value, 'name' => $provider->name];
+        return ['id' => $provider->id, 'utility' => $provider->utility, 'name' => $provider->name];
+    }
+
+    // ---------------------------------------------------------------- Groups
+
+    public function deleteGroup(EquipmentGroup $group): void
+    {
+        if ($group->types()->exists()) {
+            throw ValidationException::withMessages(['group' => 'There are equipment types in this group, so it cannot be deleted.']);
+        }
+
+        $group->delete();
+    }
+
+    /** The group of this name: the one there is, a deleted one brought back, or a new one. */
+    private function groupNamed(string $name): EquipmentGroup
+    {
+        $group = EquipmentGroup::withTrashed()->where('name_key', NameKey::of($name))->first()
+            ?? new EquipmentGroup(['name' => $name]);
+        if (! $group->exists || $group->trashed()) {
+            $group->sort_order = (int) EquipmentGroup::query()->max('sort_order') + 1;
+            $group->deleted_at = null;
+            $group->save();
+        }
+
+        return $group;
     }
 
     // ----------------------------------------------------------------- Types
@@ -178,11 +253,7 @@ class EquipmentCatalogService
         $groupId = $data['group_id'] ?? null;
 
         if ($groupId === null && ($data['group_name'] ?? null) !== null) {
-            $groupId = EquipmentGroup::query()->where('name_key', NameKey::of($data['group_name']))->value('id')
-                ?? EquipmentGroup::query()->create([
-                    'name' => $data['group_name'],
-                    'sort_order' => (int) EquipmentGroup::query()->max('sort_order') + 1,
-                ])->id;
+            $groupId = $this->groupNamed($data['group_name'])->id;
         }
 
         if ($groupId === null || (int) $groupId === $type->equipment_group_id) {
