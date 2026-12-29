@@ -31,9 +31,10 @@ class AttachmentService
      * @param  array<int, UploadedFile>  $files
      * @param  string|null  $namePrefix  put in front of each original name
      *                                   (BEFORE_PREFIX / AFTER_PREFIX)
+     * @param  string|null  $photoType  what an equipment photo shows
      * @return array<int, Attachment> The attachments that were created.
      */
-    public function store(Model $owner, array $files, ?string $namePrefix = null): array
+    public function store(Model $owner, array $files, ?string $namePrefix = null, ?string $photoType = null): array
     {
         $created = [];
 
@@ -50,6 +51,7 @@ class AttachmentService
                 'mime_type' => $file->getClientMimeType(),
                 'size' => $file->getSize(),
                 'created_by' => Auth::id(),
+                'photo_type' => $photoType,
             ]);
         }
 
@@ -118,6 +120,7 @@ class AttachmentService
                 'mime_type' => $file->getClientMimeType(),
                 'size' => $file->getSize(),
                 'created_by' => $by->id,
+                'photo_type' => $attachment->photo_type,
             ]);
             $revision->attachable_type = $attachment->attachable_type;
             $revision->attachable_id = $attachment->attachable_id;

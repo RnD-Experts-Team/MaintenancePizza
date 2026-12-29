@@ -23,7 +23,7 @@ class Attachment extends Model
 
     // created_by is fillable because AttachmentService::store() creates
     // through the relation; without it the author was silently dropped.
-    protected $fillable = ['path', 'original_name', 'mime_type', 'size', 'created_by'];
+    protected $fillable = ['path', 'original_name', 'mime_type', 'size', 'created_by', 'photo_type'];
 
     /** A new or removed file is a change to whatever holds it. */
     protected $touches = ['attachable'];

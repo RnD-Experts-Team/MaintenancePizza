@@ -18,6 +18,14 @@
   ],
   "tags": [
     {
+      "name": "Equipment catalog",
+      "description": "Utility providers and equipment types"
+    },
+    {
+      "name": "Store profile",
+      "description": "One store's providers, equipment and issue history"
+    },
+    {
       "name": "Issues",
       "description": "Controlled catalog of issues"
     },
@@ -42720,6 +42728,3296 @@
             "description": "Technician purchase id."
           }
         ]
+      }
+    },
+    "/utilities": {
+      "get": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "List utilities and their providers",
+        "operationId": "listUtilities",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "utility": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "providers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "stores_count": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Add a utility",
+        "description": "Every store then has it. Adding the name of a deleted one brings it back.",
+        "operationId": "createUtility",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "utility": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/utilities/{utility}": {
+      "patch": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Rename a utility",
+        "operationId": "updateUtility",
+        "parameters": [
+          {
+            "name": "utility",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "utility": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Delete a utility",
+        "description": "It leaves every store's profile until the name is added again.",
+        "operationId": "deleteUtility",
+        "parameters": [
+          {
+            "name": "utility",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/equipment-groups/{group}": {
+      "patch": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Rename an equipment group",
+        "operationId": "updateEquipmentGroup",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Delete an equipment group",
+        "description": "422 `group` while equipment types are in it.",
+        "operationId": "deleteEquipmentGroup",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/utility-providers": {
+      "get": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "List utility providers",
+        "operationId": "listUtilityProviders",
+        "parameters": [
+          {
+            "name": "utility",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "The code of a utility"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer"
+                      },
+                      "utility": {
+                        "type": "string",
+                        "description": "The code of a utility"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Add a utility provider",
+        "description": "Adding the name of a deleted provider brings it back.",
+        "operationId": "createUtilityProvider",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "utility",
+                  "name"
+                ],
+                "properties": {
+                  "utility": {
+                    "type": "string",
+                    "description": "The code of a utility"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "utility": {
+                          "type": "string",
+                          "description": "The code of a utility"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/utility-providers/{provider}": {
+      "patch": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Rename a utility provider",
+        "operationId": "updateUtilityProvider",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "utility": {
+                          "type": "string",
+                          "description": "The code of a utility"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Delete a utility provider",
+        "description": "Stores that use it keep showing it.",
+        "operationId": "deleteUtilityProvider",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/equipment-types": {
+      "get": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "List equipment types and groups",
+        "operationId": "listEquipmentTypes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "code": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "group": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "issues": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "integer"
+                                },
+                                "title": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "units_count": {
+                            "type": "integer"
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "integer"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "maxLength": 255
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Add an equipment type",
+        "description": "group_id or group_name (a new name makes the group).",
+        "operationId": "createEquipmentType",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "group_id": {
+                    "type": "integer"
+                  },
+                  "group_name": {
+                    "type": "string"
+                  },
+                  "issue_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "fields": {
+                    "type": "array",
+                    "description": "Replaces the list. An item with its id keeps that field.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 255
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "code": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "group": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "units_count": {
+                          "type": "integer"
+                        },
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 255
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/equipment-types/{type}": {
+      "patch": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Change an equipment type",
+        "description": "issue_ids replaces the list.",
+        "operationId": "updateEquipmentType",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "group_id": {
+                    "type": "integer"
+                  },
+                  "group_name": {
+                    "type": "string"
+                  },
+                  "issue_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "fields": {
+                    "type": "array",
+                    "description": "Replaces the list. An item with its id keeps that field.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 255
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "code": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "group": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "units_count": {
+                          "type": "integer"
+                        },
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 255
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Equipment catalog"
+        ],
+        "summary": "Delete an equipment type",
+        "description": "422 `type` while equipment units use it.",
+        "operationId": "deleteEquipmentType",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/stores/{store}/profile": {
+      "get": {
+        "tags": [
+          "Store profile"
+        ],
+        "summary": "A store's providers, equipment and issue counts",
+        "operationId": "storeProfile",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Store number, e.g. 03795-00001"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "store_number": {
+                      "type": "string"
+                    },
+                    "providers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "utility": {
+                            "type": "string",
+                            "description": "The code of a utility"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "provider": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "equipment": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "group": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "manufacturer": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "model_number": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "serial_number": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "location_in_store": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "installed_on": {
+                            "type": "string",
+                            "format": "date",
+                            "nullable": true
+                          },
+                          "warranty_until": {
+                            "type": "string",
+                            "format": "date",
+                            "nullable": true
+                          },
+                          "photo_url": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "issues_count": {
+                            "type": "integer"
+                          },
+                          "open_issues_count": {
+                            "type": "integer"
+                          },
+                          "last_issue": {
+                            "type": "object",
+                            "properties": {
+                              "ticket_id": {
+                                "type": "integer"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "reported_at": {
+                                "type": "string"
+                              }
+                            },
+                            "nullable": true
+                          },
+                          "stay": {
+                            "type": "object",
+                            "properties": {
+                              "from_date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              },
+                              "to_date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              },
+                              "moved_to": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "past_equipment": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "group": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "manufacturer": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "model_number": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "serial_number": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "location_in_store": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "status": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "installed_on": {
+                            "type": "string",
+                            "format": "date",
+                            "nullable": true
+                          },
+                          "warranty_until": {
+                            "type": "string",
+                            "format": "date",
+                            "nullable": true
+                          },
+                          "photo_url": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "issues_count": {
+                            "type": "integer"
+                          },
+                          "open_issues_count": {
+                            "type": "integer"
+                          },
+                          "last_issue": {
+                            "type": "object",
+                            "properties": {
+                              "ticket_id": {
+                                "type": "integer"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "reported_at": {
+                                "type": "string"
+                              }
+                            },
+                            "nullable": true
+                          },
+                          "stay": {
+                            "type": "object",
+                            "properties": {
+                              "from_date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              },
+                              "to_date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              },
+                              "moved_to": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "other_issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "issue_id": {
+                            "type": "integer"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer"
+                          },
+                          "last_reported_at": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "issues_total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/stores/{store}/providers/{utility}": {
+      "put": {
+        "tags": [
+          "Store profile"
+        ],
+        "summary": "Set or clear who supplies a utility",
+        "operationId": "setStoreProvider",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Store number, e.g. 03795-00001"
+          },
+          {
+            "name": "utility",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The code of a utility"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "utility_provider_id"
+                ],
+                "properties": {
+                  "utility_provider_id": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "utility": {
+                          "type": "string",
+                          "description": "The code of a utility"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "provider": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/stores/{store}/equipment": {
+      "post": {
+        "tags": [
+          "Store profile"
+        ],
+        "summary": "Add an equipment unit",
+        "operationId": "createEquipmentUnit",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Store number, e.g. 03795-00001"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "equipment_type_id",
+                  "name"
+                ],
+                "properties": {
+                  "equipment_type_id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "manufacturer": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "model_number": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "serial_number": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "location_in_store": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "installed_on": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "warranty_until": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "out_of_service",
+                      "in_storage",
+                      "replaced"
+                    ],
+                    "nullable": true
+                  },
+                  "notes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "details": {
+                    "type": "array",
+                    "description": "The type's extra fields: field_id, or a name, which gives every unit of the type that field. A null value clears it.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field_id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 255
+                        },
+                        "value": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "group": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "manufacturer": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "model_number": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "serial_number": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "location_in_store": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "installed_on": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "warranty_until": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "photo_url": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "issues_count": {
+                          "type": "integer"
+                        },
+                        "open_issues_count": {
+                          "type": "integer"
+                        },
+                        "last_issue": {
+                          "type": "object",
+                          "properties": {
+                            "ticket_id": {
+                              "type": "integer"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "reported_at": {
+                              "type": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "stay": {
+                          "type": "object",
+                          "properties": {
+                            "from_date": {
+                              "type": "string",
+                              "format": "date",
+                              "nullable": true
+                            },
+                            "to_date": {
+                              "type": "string",
+                              "format": "date",
+                              "nullable": true
+                            },
+                            "moved_to": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "notes": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "photos": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "url": {
+                                "type": "string"
+                              },
+                              "original_name": {
+                                "type": "string"
+                              },
+                              "photo_type": {
+                                "type": "string",
+                                "enum": [
+                                  "full_view",
+                                  "serial_tag",
+                                  "connections",
+                                  "additional"
+                                ]
+                              },
+                              "created_at": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "stays": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "store_number": {
+                                "type": "string"
+                              },
+                              "from_date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              },
+                              "to_date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "linked_issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "shared_with": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field_id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/stores/{store}/equipment/{unit}": {
+      "get": {
+        "tags": [
+          "Store profile"
+        ],
+        "summary": "One equipment unit",
+        "description": "Readable at any store the unit is or was at; counts are for this store.",
+        "operationId": "showEquipmentUnit",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Store number, e.g. 03795-00001"
+          },
+          {
+            "name": "unit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Equipment unit id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "group": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "manufacturer": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "model_number": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "serial_number": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "location_in_store": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "installed_on": {
+                      "type": "string",
+                      "format": "date",
+                      "nullable": true
+                    },
+                    "warranty_until": {
+                      "type": "string",
+                      "format": "date",
+                      "nullable": true
+                    },
+                    "photo_url": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "issues_count": {
+                      "type": "integer"
+                    },
+                    "open_issues_count": {
+                      "type": "integer"
+                    },
+                    "last_issue": {
+                      "type": "object",
+                      "properties": {
+                        "ticket_id": {
+                          "type": "integer"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "reported_at": {
+                          "type": "string"
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "stay": {
+                      "type": "object",
+                      "properties": {
+                        "from_date": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "to_date": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "moved_to": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    },
+                    "notes": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "photos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "original_name": {
+                            "type": "string"
+                          },
+                          "photo_type": {
+                            "type": "string",
+                            "enum": [
+                              "full_view",
+                              "serial_tag",
+                              "connections",
+                              "additional"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "stays": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "store_number": {
+                            "type": "string"
+                          },
+                          "from_date": {
+                            "type": "string",
+                            "format": "date",
+                            "nullable": true
+                          },
+                          "to_date": {
+                            "type": "string",
+                            "format": "date",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "linked_issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "shared_with": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "details": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field_id": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Store profile"
+        ],
+        "summary": "Change an equipment unit",
+        "description": "Only at the store it is at now.",
+        "operationId": "updateEquipmentUnit",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Store number, e.g. 03795-00001"
+          },
+          {
+            "name": "unit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Equipment unit id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "equipment_type_id": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "manufacturer": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "model_number": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "serial_number": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "location_in_store": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "installed_on": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "warranty_until": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "out_of_service",
+                      "in_storage",
+                      "replaced"
+                    ],
+                    "nullable": true
+                  },
+                  "notes": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "details": {
+                    "type": "array",
+                    "description": "The type's extra fields: field_id, or a name, which gives every unit of the type that field. A null value clears it.",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "field_id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 255
+                        },
+                        "value": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "group": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "manufacturer": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "model_number": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "serial_number": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "location_in_store": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "installed_on": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "warranty_until": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "photo_url": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "issues_count": {
+                          "type": "integer"
+                        },
+                        "open_issues_count": {
+                          "type": "integer"
+                        },
+                        "last_issue": {
+                          "type": "object",
+                          "properties": {
+                            "ticket_id": {
+                              "type": "integer"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "reported_at": {
+                              "type": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "stay": {
+                          "type": "object",
+                          "properties": {
+                            "from_date": {
+                              "type": "string",
+                              "format": "date",
+                              "nullable": true
+                            },
+                            "to_date": {
+                              "type": "string",
+                              "format": "date",
+                              "nullable": true
+                            },
+                            "moved_to": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "notes": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "photos": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "url": {
+                                "type": "string"
+                              },
+                              "original_name": {
+                                "type": "string"
+                              },
+                              "photo_type": {
+                                "type": "string",
+                                "enum": [
+                                  "full_view",
+                                  "serial_tag",
+                                  "connections",
+                                  "additional"
+                                ]
+                              },
+                              "created_at": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "stays": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "store_number": {
+                                "type": "string"
+                              },
+                              "from_date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              },
+                              "to_date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "linked_issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "shared_with": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field_id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Store profile"
+        ],
+        "summary": "Delete a unit entered by mistake",
+        "operationId": "deleteEquipmentUnit",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Store number, e.g. 03795-00001"
+          },
+          {
+            "name": "unit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Equipment unit id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/stores/{store}/equipment/{unit}/move": {
+      "post": {
+        "tags": [
+          "Store profile"
+        ],
+        "summary": "Move a unit to another store",
+        "operationId": "moveEquipmentUnit",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Store number, e.g. 03795-00001"
+          },
+          {
+            "name": "unit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Equipment unit id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "store",
+                  "date"
+                ],
+                "properties": {
+                  "store": {
+                    "type": "string"
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "group": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "manufacturer": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "model_number": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "serial_number": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "location_in_store": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "installed_on": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "warranty_until": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "photo_url": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "issues_count": {
+                          "type": "integer"
+                        },
+                        "open_issues_count": {
+                          "type": "integer"
+                        },
+                        "last_issue": {
+                          "type": "object",
+                          "properties": {
+                            "ticket_id": {
+                              "type": "integer"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "reported_at": {
+                              "type": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "stay": {
+                          "type": "object",
+                          "properties": {
+                            "from_date": {
+                              "type": "string",
+                              "format": "date",
+                              "nullable": true
+                            },
+                            "to_date": {
+                              "type": "string",
+                              "format": "date",
+                              "nullable": true
+                            },
+                            "moved_to": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "notes": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "photos": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "url": {
+                                "type": "string"
+                              },
+                              "original_name": {
+                                "type": "string"
+                              },
+                              "photo_type": {
+                                "type": "string",
+                                "enum": [
+                                  "full_view",
+                                  "serial_tag",
+                                  "connections",
+                                  "additional"
+                                ]
+                              },
+                              "created_at": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "stays": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "store_number": {
+                                "type": "string"
+                              },
+                              "from_date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              },
+                              "to_date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "linked_issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "shared_with": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field_id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/stores/{store}/equipment/{unit}/replace": {
+      "post": {
+        "tags": [
+          "Store profile"
+        ],
+        "summary": "Mark a unit replaced",
+        "operationId": "replaceEquipmentUnit",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Store number, e.g. 03795-00001"
+          },
+          {
+            "name": "unit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Equipment unit id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "date"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "group": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "integer"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "manufacturer": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "model_number": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "serial_number": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "location_in_store": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "status": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "installed_on": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "warranty_until": {
+                          "type": "string",
+                          "format": "date",
+                          "nullable": true
+                        },
+                        "photo_url": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "issues_count": {
+                          "type": "integer"
+                        },
+                        "open_issues_count": {
+                          "type": "integer"
+                        },
+                        "last_issue": {
+                          "type": "object",
+                          "properties": {
+                            "ticket_id": {
+                              "type": "integer"
+                            },
+                            "title": {
+                              "type": "string"
+                            },
+                            "reported_at": {
+                              "type": "string"
+                            }
+                          },
+                          "nullable": true
+                        },
+                        "stay": {
+                          "type": "object",
+                          "properties": {
+                            "from_date": {
+                              "type": "string",
+                              "format": "date",
+                              "nullable": true
+                            },
+                            "to_date": {
+                              "type": "string",
+                              "format": "date",
+                              "nullable": true
+                            },
+                            "moved_to": {
+                              "type": "string",
+                              "nullable": true
+                            }
+                          }
+                        },
+                        "notes": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "photos": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "url": {
+                                "type": "string"
+                              },
+                              "original_name": {
+                                "type": "string"
+                              },
+                              "photo_type": {
+                                "type": "string",
+                                "enum": [
+                                  "full_view",
+                                  "serial_tag",
+                                  "connections",
+                                  "additional"
+                                ]
+                              },
+                              "created_at": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "stays": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "store_number": {
+                                "type": "string"
+                              },
+                              "from_date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              },
+                              "to_date": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        },
+                        "linked_issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "shared_with": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "field_id": {
+                                "type": "integer"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "string",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/stores/{store}/equipment/{unit}/photos": {
+      "post": {
+        "tags": [
+          "Store profile"
+        ],
+        "summary": "Add photos to a unit",
+        "operationId": "addEquipmentPhotos",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Store number, e.g. 03795-00001"
+          },
+          {
+            "name": "unit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Equipment unit id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "photo_type",
+                  "files[]"
+                ],
+                "properties": {
+                  "photo_type": {
+                    "type": "string",
+                    "enum": [
+                      "full_view",
+                      "serial_tag",
+                      "connections",
+                      "additional"
+                    ]
+                  },
+                  "files[]": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "original_name": {
+                            "type": "string"
+                          },
+                          "photo_type": {
+                            "type": "string",
+                            "enum": [
+                              "full_view",
+                              "serial_tag",
+                              "connections",
+                              "additional"
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/stores/{store}/equipment/{unit}/photos/{attachment}": {
+      "delete": {
+        "tags": [
+          "Store profile"
+        ],
+        "summary": "Remove a unit photo",
+        "operationId": "deleteEquipmentPhoto",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Store number, e.g. 03795-00001"
+          },
+          {
+            "name": "unit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Equipment unit id"
+          },
+          {
+            "name": "attachment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/stores/{store}/equipment/{unit}/issues": {
+      "get": {
+        "tags": [
+          "Store profile"
+        ],
+        "summary": "The unit's ticket issues at this store",
+        "operationId": "listEquipmentIssues",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Store number, e.g. 03795-00001"
+          },
+          {
+            "name": "unit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Equipment unit id"
+          },
+          {
+            "name": "open_only",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/PerPage"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "current_page": {
+                      "type": "integer"
+                    },
+                    "per_page": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "last_page": {
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ticket_issue_id": {
+                            "type": "integer"
+                          },
+                          "ticket_id": {
+                            "type": "integer"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "priority": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "reported_at": {
+                            "type": "string"
+                          },
+                          "closed_at": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "work_performed": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "technicians": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "integer"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/stores/{store}/equipment/{unit}/costs": {
+      "get": {
+        "tags": [
+          "Store profile"
+        ],
+        "summary": "What the unit's ticket issues cost",
+        "operationId": "equipmentCosts",
+        "parameters": [
+          {
+            "name": "store",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Store number, e.g. 03795-00001"
+          },
+          {
+            "name": "unit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Equipment unit id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "string"
+                    },
+                    "by_issue": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ticket_issue_id": {
+                            "type": "integer"
+                          },
+                          "total": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
       }
     }
   },
