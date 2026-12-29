@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\EquipmentCatalogController;
+use App\Http\Controllers\StoreProfileController;
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\IssueApprovalController;
 use App\Http\Controllers\IssueHistoryController;
@@ -131,6 +133,41 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
     // lives (docs/MAINTENANCE.md §2 "Settings").
     Route::get('maintenance-settings', [MaintenanceSettingController::class, 'show'])->name('maintenance-settings.show');
     Route::put('maintenance-settings', [MaintenanceSettingController::class, 'update'])->name('maintenance-settings.update');
+
+    /*
+    | Store profile (docs/MAINTENANCE.md §8): its two catalogs, then one
+    | store. NOT scopeBindings(): a unit can be read at a store it has left, so
+    | the service checks the unit belongs.
+    */
+    Route::get('utilities', [EquipmentCatalogController::class, 'utilitiesIndex'])->name('utilities.index');
+    Route::post('utilities', [EquipmentCatalogController::class, 'utilitiesStore'])->name('utilities.store');
+    Route::patch('utilities/{utility}', [EquipmentCatalogController::class, 'utilitiesUpdate'])->name('utilities.update');
+    Route::delete('utilities/{utility}', [EquipmentCatalogController::class, 'utilitiesDestroy'])->name('utilities.destroy');
+    Route::get('utility-providers', [EquipmentCatalogController::class, 'providersIndex'])->name('utility-providers.index');
+    Route::post('utility-providers', [EquipmentCatalogController::class, 'providersStore'])->name('utility-providers.store');
+    Route::patch('utility-providers/{provider}', [EquipmentCatalogController::class, 'providersUpdate'])->name('utility-providers.update');
+    Route::delete('utility-providers/{provider}', [EquipmentCatalogController::class, 'providersDestroy'])->name('utility-providers.destroy');
+    Route::patch('equipment-groups/{group}', [EquipmentCatalogController::class, 'groupsUpdate'])->name('equipment-groups.update');
+    Route::delete('equipment-groups/{group}', [EquipmentCatalogController::class, 'groupsDestroy'])->name('equipment-groups.destroy');
+    Route::get('equipment-types', [EquipmentCatalogController::class, 'typesIndex'])->name('equipment-types.index');
+    Route::post('equipment-types', [EquipmentCatalogController::class, 'typesStore'])->name('equipment-types.store');
+    Route::patch('equipment-types/{type}', [EquipmentCatalogController::class, 'typesUpdate'])->name('equipment-types.update');
+    Route::delete('equipment-types/{type}', [EquipmentCatalogController::class, 'typesDestroy'])->name('equipment-types.destroy');
+
+    Route::prefix('stores/{store}')->name('stores.')->group(function () {
+        Route::get('profile', [StoreProfileController::class, 'profile'])->name('profile');
+        Route::put('providers/{utility}', [StoreProfileController::class, 'setProvider'])->name('providers.update');
+        Route::post('equipment', [StoreProfileController::class, 'unitsStore'])->name('equipment.store');
+        Route::get('equipment/{unit}', [StoreProfileController::class, 'unitsShow'])->name('equipment.show');
+        Route::patch('equipment/{unit}', [StoreProfileController::class, 'unitsUpdate'])->name('equipment.update');
+        Route::delete('equipment/{unit}', [StoreProfileController::class, 'unitsDestroy'])->name('equipment.destroy');
+        Route::post('equipment/{unit}/move', [StoreProfileController::class, 'move'])->name('equipment.move');
+        Route::post('equipment/{unit}/replace', [StoreProfileController::class, 'replace'])->name('equipment.replace');
+        Route::post('equipment/{unit}/photos', [StoreProfileController::class, 'photosStore'])->middleware('throttle:api-upload')->name('equipment.photos.store');
+        Route::delete('equipment/{unit}/photos/{attachment}', [StoreProfileController::class, 'photosDestroy'])->name('equipment.photos.destroy');
+        Route::get('equipment/{unit}/issues', [StoreProfileController::class, 'issues'])->name('equipment.issues');
+        Route::get('equipment/{unit}/costs', [StoreProfileController::class, 'costs'])->name('equipment.costs');
+    });
 
     Route::get('parts', [CatalogController::class, 'partsIndex'])->name('parts.index');
     Route::post('parts', [CatalogController::class, 'partsStore'])->name('parts.store');

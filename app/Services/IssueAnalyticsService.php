@@ -104,6 +104,52 @@ class IssueAnalyticsService
      */
     private function rows(Carbon $from, Carbon $to, ?array $storeIds, ?array $issueIds): Collection
     {
+        $query = $this->population($from, $to, $storeIds, $issueIds)
+            ->leftJoin('issues as i', 'i.id', '=', 'ti.issue_id')
+            ->leftJoin('stores as s', 's.id', '=', 'tk.store_id')
+            ->leftJoin('storage_locations as sl', 'sl.id', '=', 'tk.storage_location_id')
+            ->selectRaw('ti.id, ti.ticket_id, ti.issue_id, i.title, ti.other_title, tk.store_id, s.store_number, sl.name as storage_name, tk.other_store,
+                ti.status, ti.priority, ti.impact, ti.resolution, ti.created_at, ti.closed_at');
+
+        return $this->joinCosts($query)
+            ->orderBy('ti.id')
+            ->get()
+            ->map(function (object $r) {
+                $this->sumCost($r);
+                $r->place = $r->store_number ?? $r->storage_name ?? $r->other_store ?? 'Other';
+                $r->issue_key = $r->issue_id === null ? 'other' : (string) $r->issue_id;
+                $r->label = $r->title ?? 'Other (typed in)';
+                $r->days_to_close = $r->closed_at !== null && $r->status === IssueStatus::Closed->value
+                    ? max(0.0, round(Carbon::parse($r->created_at)->floatDiffInDays(Carbon::parse($r->closed_at)), 1))
+                    : null;
+
+                return $r;
+            });
+    }
+
+    /**
+     * What each of these ticket issues has cost so far, by the same rules as
+     * the report above (the equipment costs read uses it).
+     *
+     * @param  array<int, int>  $ticketIssueIds
+     * @return array<int, float> ticket issue id => total
+     */
+    public function totalsFor(array $ticketIssueIds): array
+    {
+        $query = DB::table('ticket_issues as ti')->whereIn('ti.id', $ticketIssueIds)->select('ti.id');
+
+        return $this->joinCosts($query)->get()
+            ->mapWithKeys(function (object $r) {
+                $this->sumCost($r);
+
+                return [(int) $r->id => $r->total];
+            })
+            ->all();
+    }
+
+    /** Join what each ticket issue (alias ti) cost and select it, one column per kind. */
+    private function joinCosts(Builder $query): Builder
+    {
         $counts = DB::table('payment_line_ticket_issue')->groupBy('payment_line_id')->selectRaw('payment_line_id, COUNT(*) as n');
         $share = 'pl.amount * 1.0 / cnt.n';
         $byType = collect(self::LINE_TYPES)
@@ -134,32 +180,20 @@ class IssueAnalyticsService
 
         $costCols = collect(self::LINE_TYPES)->map(fn (string $key) => "COALESCE(c.{$key}, 0) as {$key}")->implode(', ');
 
-        return $this->population($from, $to, $storeIds, $issueIds)
-            ->leftJoin('issues as i', 'i.id', '=', 'ti.issue_id')
-            ->leftJoin('stores as s', 's.id', '=', 'tk.store_id')
-            ->leftJoin('storage_locations as sl', 'sl.id', '=', 'tk.storage_location_id')
+        return $query
             ->leftJoinSub($paid, 'c', 'c.ticket_issue_id', '=', 'ti.id')
             ->leftJoinSub($fees, 'f', 'f.ticket_issue_id', '=', 'ti.id')
             ->leftJoinSub($stock, 'su', 'su.ticket_issue_id', '=', 'ti.id')
-            ->selectRaw("ti.id, ti.ticket_id, ti.issue_id, i.title, ti.other_title, tk.store_id, s.store_number, sl.name as storage_name, tk.other_store,
-                ti.status, ti.priority, ti.impact, ti.resolution, ti.created_at, ti.closed_at,
-                {$costCols}, COALESCE(f.fees, 0) as fees, COALESCE(c.parts_qty, 0) as parts_qty,
-                COALESCE(su.value, 0) as stock_used, COALESCE(su.qty, 0) as stock_qty")
-            ->orderBy('ti.id')
-            ->get()
-            ->map(function (object $r) {
-                $r->inspection = (float) $r->inspection + (float) $r->fees;
-                $r->cost = array_combine(self::COST_KEYS, array_map(fn (string $k) => (float) $r->{$k}, self::COST_KEYS));
-                $r->total = array_sum($r->cost);
-                $r->place = $r->store_number ?? $r->storage_name ?? $r->other_store ?? 'Other';
-                $r->issue_key = $r->issue_id === null ? 'other' : (string) $r->issue_id;
-                $r->label = $r->title ?? 'Other (typed in)';
-                $r->days_to_close = $r->closed_at !== null && $r->status === IssueStatus::Closed->value
-                    ? max(0.0, round(Carbon::parse($r->created_at)->floatDiffInDays(Carbon::parse($r->closed_at)), 1))
-                    : null;
+            ->selectRaw("{$costCols}, COALESCE(f.fees, 0) as fees, COALESCE(c.parts_qty, 0) as parts_qty,
+                COALESCE(su.value, 0) as stock_used, COALESCE(su.qty, 0) as stock_qty");
+    }
 
-                return $r;
-            });
+    /** Turn the columns of joinCosts() into `cost` (per kind) and `total`. */
+    private function sumCost(object $r): void
+    {
+        $r->inspection = (float) $r->inspection + (float) $r->fees;
+        $r->cost = array_combine(self::COST_KEYS, array_map(fn (string $k) => (float) $r->{$k}, self::COST_KEYS));
+        $r->total = array_sum($r->cost);
     }
 
     /** Used movements from storage on a ticket issue, with the part's average cost joined (alias a). */

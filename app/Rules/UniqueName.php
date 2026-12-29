@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\DB;
  *
  *   new UniqueName('technicians', 'technician')                 on create
  *   new UniqueName('technicians', 'technician', $technician->id) on update
+ *
+ * `$where` narrows what counts as a clash (a provider's utility; live rows
+ * only, where re-adding a deleted name brings the old row back).
  */
 class UniqueName implements ValidationRule
 {
@@ -26,6 +29,7 @@ class UniqueName implements ValidationRule
         private string $table,
         private string $thing,
         private int|string|null $ignoreId = null,
+        private array $where = [],
     ) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
@@ -36,6 +40,7 @@ class UniqueName implements ValidationRule
 
         $taken = DB::table($this->table)
             ->where('name_key', NameKey::of($value))
+            ->where($this->where)
             ->when($this->ignoreId !== null, fn ($q) => $q->where('id', '!=', $this->ignoreId))
             ->exists();
 

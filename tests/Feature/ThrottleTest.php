@@ -239,10 +239,11 @@ class ThrottleTest extends TestCase
         // of the ticket routes (tickets at a storage location or a place
         // written in words) add 8; replacing a file (attachments/{id}/edit:
         // global, on a store's ticket, on a storeless ticket) adds 3; editing a
-        // technician purchase (new receipts ride along) adds 1.
-        $this->assertCount(42, $uploads);
+        // technician purchase (new receipts ride along) adds 1; photos of a store's
+        // equipment unit add 1.
+        $this->assertCount(43, $uploads);
         $this->assertTrue($uploads->every(fn ($r) => str_starts_with($r, 'POST ')
-            && preg_match('#/(notes|attachments)$|attendance-entries$|/attachments/\{attachment\}/edit$|technician-purchases/\{technicianPurchase\}/edit$#', $r) === 1));
+            && preg_match('#/(notes|attachments)$|attendance-entries$|/attachments/\{attachment\}/edit$|technician-purchases/\{technicianPurchase\}/edit$|equipment/\{unit\}/photos$#', $r) === 1));
 
         $this->assertEqualsCanonicalizing(
             [
