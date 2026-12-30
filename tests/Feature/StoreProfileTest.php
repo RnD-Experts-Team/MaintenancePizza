@@ -144,6 +144,28 @@ class StoreProfileTest extends TestCase
             ->assertCreated()->assertJsonPath('data.id', $id);
     }
 
+    public function test_a_store_has_an_address_and_one_photo(): void
+    {
+        Storage::fake('public');
+        $this->assertNull($this->profile()['address']);
+        $this->assertNull($this->profile()['photo_url']);
+        $save = fn (array $body) => $this->post($this->url('/profile'), $body, $this->headers());
+
+        $first = $save(['address' => '12 Main St, Dayton, OH', 'photo' => UploadedFile::fake()->image('front.jpg')])
+            ->assertOk()->assertJsonPath('data.address', '12 Main St, Dayton, OH')->json('data.photo_url');
+        $this->assertNotNull($first);
+        // Only what is sent changes; a new photo takes the old one's place.
+        $second = $save(['photo' => UploadedFile::fake()->image('new.jpg')])
+            ->assertOk()->assertJsonPath('data.address', '12 Main St, Dayton, OH')->json('data.photo_url');
+        $this->assertNotSame($first, $second);
+        $this->assertSame($second, $this->profile()['photo_url']);
+        $this->assertSame(1, $this->store->attachments()->count());
+        $this->assertNull($this->profile($this->other)['photo_url']);
+
+        $save(['photo' => UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf')])->assertJsonValidationErrors('photo');
+        $save(['address' => '', 'remove_photo' => '1'])->assertOk()->assertJsonPath('data.address', null)->assertJsonPath('data.photo_url', null);
+    }
+
     public function test_utilities_are_added_renamed_deleted_and_brought_back(): void
     {
         $this->patchJson('/api/utilities/power', ['name' => 'Electricity'], $this->headers())
