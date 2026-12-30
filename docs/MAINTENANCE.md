@@ -733,7 +733,7 @@ their status and are not in the counts.
 
 ### One store
 - `GET stores/{store}/profile` →
-  `{store_number, providers: [{utility, label, provider {id,name}|null}] (every
+  `{store_number, address|null, photo_url|null, providers: [{utility, label, provider {id,name}|null}] (every
   utility, in order), equipment: [unit row] (there now), past_equipment: [unit row
   + stay] (stays that ended), other_issues: [{issue_id, title, count,
   last_reported_at}], issues_total}`.
@@ -744,6 +744,9 @@ their status and are not in the counts.
   stay {from_date, to_date, moved_to|null}.
   `other_issues`: this store's reported catalog issues not covered by any unit
   it has or had (no type linked, or the equipment is not entered yet).
+- `POST stores/{store}/profile` (multipart) `{address?, photo?, remove_photo?}`:
+  only what is sent changes. `address` is `stores.address`; the photo is an
+  attachment of the store with `photo_type` "store", and a new one replaces it.
 - `PUT stores/{store}/providers/{utility}` `{utility_provider_id|null}`
 - `POST stores/{store}/equipment` `{equipment_type_id, name, …standard fields,
   details?: [{field_id | name, value|null}]}` — a `name` the type does not have

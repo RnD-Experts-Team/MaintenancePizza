@@ -7,6 +7,7 @@ use App\Http\Requests\EquipmentUnitRequest;
 use App\Http\Requests\MoveEquipmentRequest;
 use App\Http\Requests\ReplaceEquipmentRequest;
 use App\Http\Requests\SetStoreProviderRequest;
+use App\Http\Requests\StoreDetailsRequest;
 use App\Http\Requests\StoreEquipmentPhotoRequest;
 use App\Models\Attachment;
 use App\Models\EquipmentUnit;
@@ -29,6 +30,13 @@ class StoreProfileController extends Controller
     public function profile(Store $store): array
     {
         return $this->profiles->profile($store);
+    }
+
+    public function updateStore(StoreDetailsRequest $request, Store $store): array
+    {
+        $this->profiles->updateStore($store, $request->safe()->only('address'), $request->file('photo'), $request->boolean('remove_photo'));
+
+        return ['data' => $this->profiles->store($store)];
     }
 
     public function setProvider(SetStoreProviderRequest $request, Store $store, Utility $utility): array

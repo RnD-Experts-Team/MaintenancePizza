@@ -12,6 +12,7 @@ use App\Models\StoreProvider;
 use App\Models\TicketIssue;
 use App\Models\Utility;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,7 @@ class StoreProfileService
     public function __construct(
         private CatalogService $catalog,
         private IssueAnalyticsService $analytics,
+        private AttachmentService $attachments,
     ) {}
 
     /** @return array<string, mixed> */
@@ -49,7 +51,7 @@ class StoreProfileService
         $present = fn (Collection $list) => $list->map(fn (EquipmentUnit $u) => $this->row($u, $store, $covered[$u->id], $rows))->values()->all();
 
         return [
-            'store_number' => $store->store_number,
+            ...$this->store($store),
             'providers' => $this->providers($store),
             'equipment' => $present($here),
             'past_equipment' => $present($past),
@@ -68,6 +70,34 @@ class StoreProfileService
                 ->all(),
             'issues_total' => $counted->count(),
         ];
+    }
+
+    /** @return array{store_number: string, address: string|null, photo_url: string|null} */
+    public function store(Store $store): array
+    {
+        return [
+            'store_number' => $store->store_number,
+            'address' => $store->address,
+            'photo_url' => $store->photo()->first()?->url,
+        ];
+    }
+
+    /**
+     * A store has one photo: a new one takes the place of the last.
+     *
+     * @param  array{address?: string|null}  $data
+     */
+    public function updateStore(Store $store, array $data, ?UploadedFile $photo, bool $removePhoto): void
+    {
+        DB::transaction(function () use ($store, $data, $photo, $removePhoto) {
+            $store->update($data);
+            if ($photo !== null || $removePhoto) {
+                $store->attachments()->where('photo_type', Store::PHOTO_TYPE)->delete();
+            }
+            if ($photo !== null) {
+                $this->attachments->store($store, [$photo], photoType: Store::PHOTO_TYPE);
+            }
+        });
     }
 
     /**

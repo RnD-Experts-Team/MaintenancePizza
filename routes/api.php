@@ -156,6 +156,7 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
 
     Route::prefix('stores/{store}')->name('stores.')->group(function () {
         Route::get('profile', [StoreProfileController::class, 'profile'])->name('profile');
+        Route::post('profile', [StoreProfileController::class, 'updateStore'])->name('profile.update');
         Route::put('providers/{utility}', [StoreProfileController::class, 'setProvider'])->name('providers.update');
         Route::post('equipment', [StoreProfileController::class, 'unitsStore'])->name('equipment.store');
         Route::get('equipment/{unit}', [StoreProfileController::class, 'unitsShow'])->name('equipment.show');
