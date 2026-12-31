@@ -6,6 +6,7 @@ use App\Enums\StockMovementType;
 use App\Http\Requests\EditStockMovementRequest;
 use App\Http\Requests\StoreStockMovementRequest;
 use App\Models\StockMovement;
+use App\Models\Technician;
 use App\Services\AttachmentService;
 use App\Services\NoteService;
 use App\Services\StockService;
@@ -30,6 +31,7 @@ class StockMovementController extends Controller
             'storage_location_ids',
             'paid_by',
             'paid_by_technician_ids',
+            'done_by_technician_ids',
             'ticket_issue_ids',
             'stock_count_id',
             'payment_id',
@@ -41,10 +43,19 @@ class StockMovementController extends Controller
         ]));
     }
 
+    /** What every technician has with him now. */
+    public function held(): JsonResponse
+    {
+        return response()->json(['data' => $this->stock->held()]);
+    }
+
     /**
      * Record stock moving by hand: used (optionally on a ticket issue),
-     * returned, moved, opening stock, damaged or lost. Serial-tracked parts
+     * returned, moved, taken by a technician, brought back, opening stock, damaged or lost. Serial-tracked parts
      * name their pieces on each line (`serials[]`).
+     *
+     * One of our technicians, signed in, always records as himself and as of
+     * now (StoreStockMovementRequest): the history can be trusted on who and when.
      */
     public function store(StoreStockMovementRequest $request): JsonResponse
     {
@@ -117,7 +128,9 @@ class StockMovementController extends Controller
                 'body' => $data['body'] ?? null,
                 ...$extra,
             ],
-            array_map(fn (array $line) => $line + ['direction' => $type->defaultDirection()], $data['lines']),
+            in_array($type, StockMovementType::withTechnician(), true)
+                ? $this->stock->technicianLines($type, Technician::withTrashed()->findOrFail($data['technician_id']), $data['lines'])
+                : array_map(fn (array $line) => $line + ['direction' => $type->defaultDirection()], $data['lines']),
         );
 
         $this->attachments->store($movement, (array) $request->file('files', []));

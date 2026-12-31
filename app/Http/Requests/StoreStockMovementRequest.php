@@ -5,6 +5,9 @@ namespace App\Http\Requests;
 use App\Enums\StockMovementType;
 use App\Models\Part;
 use App\Models\StockBalance;
+use App\Models\StorageLocation;
+use App\Models\Technician;
+use App\Services\TripService;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -15,6 +18,19 @@ class StoreStockMovementRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /** One of our technicians, signed in, records as himself and as of now, whatever he sends. */
+    protected function prepareForValidation(): void
+    {
+        if ($technician = $this->recordingTechnician()) {
+            $this->merge(['technician_id' => $technician->id, 'moved_at' => now()->toDateTimeString()]);
+        }
+    }
+
+    protected function recordingTechnician(): ?Technician
+    {
+        return app(TripService::class)->technicianOf($this->user());
     }
 
     /**
@@ -34,8 +50,9 @@ class StoreStockMovementRequest extends FormRequest
             'paid_by_technician_id' => ['nullable', 'required_if:paid_by,technician', 'integer', 'exists:technicians,id'],
             // The ticket issue the parts were used on -- only on a `used` movement.
             'ticket_issue_id' => ['nullable', 'integer', 'exists:ticket_issues,id', Rule::prohibitedIf(fn () => $this->input('type') !== StockMovementType::Used->value)],
-            // The technician who did it (took the parts, moved them, ...). Optional.
-            'technician_id' => ['nullable', 'integer', 'exists:technicians,id'],
+            // The technician who did it (took the parts, moved them, ...). Optional,
+            // except when the parts go to or come from what he carries.
+            'technician_id' => ['nullable', Rule::requiredIf(fn () => $this->isWithTechnician()), 'integer', 'exists:technicians,id'],
             'body' => ['nullable', 'string'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.part_id' => ['required', 'integer', 'exists:parts,id'],
@@ -65,10 +82,12 @@ class StoreStockMovementRequest extends FormRequest
                 return;
             }
 
+            $this->checkCarried($validator, $type);
+
             foreach ((array) $this->input('lines', []) as $i => $line) {
                 // A type that moves both ways (moved) needs each
                 // line to say which way it goes; the rest take it from the type.
-                if ($type->defaultDirection() === 0 && ! isset($line['direction'])) {
+                if ($type->defaultDirection() === 0 && ! $this->isWithTechnician() && ! isset($line['direction'])) {
                     $validator->errors()->add(
                         "lines.{$i}.direction",
                         "A {$type->label()} movement must state a direction (-1 out, 1 in) on every line."
@@ -81,6 +100,38 @@ class StoreStockMovementRequest extends FormRequest
                 $this->checkSerials($validator, $i, $line);
             }
         });
+    }
+
+    private function isWithTechnician(): bool
+    {
+        return in_array(StockMovementType::tryFrom((string) $this->input('type')), StockMovementType::withTechnician(), true);
+    }
+
+    /**
+     * What a technician carries only goes in and out by its own words: taken,
+     * brought back, used, damaged or lost. A technician uses only his own.
+     */
+    private function checkCarried(Validator $validator, StockMovementType $type): void
+    {
+        $lines = (array) $this->input('lines', []);
+        $carried = StorageLocation::withTrashed()->with('technician')->whereNotNull('technician_id')
+            ->whereIn('id', array_filter(array_map(fn ($l) => (int) ($l['storage_location_id'] ?? 0), $lines)))->get()->keyBy('id');
+        if ($carried->isEmpty()) {
+            return;
+        }
+
+        $own = $this->recordingTechnician();
+        foreach ($lines as $i => $line) {
+            $location = $carried->get((int) ($line['storage_location_id'] ?? 0));
+            if ($location === null) {
+                continue;
+            }
+            if (! in_array($type, [StockMovementType::Used, StockMovementType::DamagedLost], true)) {
+                $validator->errors()->add("lines.{$i}.storage_location_id", "That is what {$location->name} has with them: pick a storage location.");
+            } elseif ($own !== null && $own->id !== $location->technician_id) {
+                $validator->errors()->add("lines.{$i}.storage_location_id", "{$location->name} has that part, not you.");
+            }
+        }
     }
 
     /**
@@ -146,22 +197,32 @@ class StoreStockMovementRequest extends FormRequest
      */
     private function checkAvailableStock(Validator $validator, StockMovementType $type, int|string $index, array $line): void
     {
-        $direction = (int) ($line['direction'] ?? $type->defaultDirection());
+        $direction = $type === StockMovementType::Taken || $type === StockMovementType::BroughtBack
+            ? -1
+            : (int) ($line['direction'] ?? $type->defaultDirection());
 
         if ($direction >= 0 || empty($line['part_id']) || empty($line['storage_location_id'])) {
             return;
         }
 
-        $available = (string) (StockBalance::query()
+        // Brought back: what leaves is what the technician carries, not the shelf.
+        $from = $type === StockMovementType::BroughtBack
+            ? StorageLocation::withTrashed()->where('technician_id', (int) $this->input('technician_id'))->first()
+            : StorageLocation::withTrashed()->find($line['storage_location_id']);
+        $available = $from === null ? '0' : (string) (StockBalance::query()
             ->where('part_id', $line['part_id'])
-            ->where('storage_location_id', $line['storage_location_id'])
+            ->where('storage_location_id', $from->id)
             ->value('quantity') ?? '0');
-        $available = bcadd($available, $this->givenBackByEdit((int) $line['part_id'], (int) $line['storage_location_id']), 2);
+        if ($from !== null) {
+            $available = bcadd($available, $this->givenBackByEdit((int) $line['part_id'], $from->id), 2);
+        }
 
         if (bccomp((string) ($line['quantity'] ?? '0'), $available, 2) > 0) {
             $validator->errors()->add(
                 "lines.{$index}.quantity",
-                "Only {$available} of this part are at that location."
+                $type === StockMovementType::BroughtBack || $from?->technician_id !== null
+                    ? "They have only {$available} of this part with them."
+                    : "Only {$available} of this part are at that location."
             );
         }
     }

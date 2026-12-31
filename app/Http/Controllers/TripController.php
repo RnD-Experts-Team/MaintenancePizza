@@ -213,7 +213,7 @@ class TripController extends Controller
 
     private function fresh(Trip $trip): Trip
     {
-        return $trip->refresh()->load(TripPresenter::WITH);
+        return $trip->refresh()->load(TripPresenter::DETAIL_WITH);
     }
 
     private function user(): User

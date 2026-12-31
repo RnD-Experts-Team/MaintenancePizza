@@ -20,15 +20,15 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * average of their per-issue ratings (averageRating()). "Call first" is per
  * issue too, on the ability rows.
  *
- * `user_id` is always null today (technicians have no logins yet); when they
- * do, the account attaches here and everything keyed on the technician stays.
+ * `user_id` is the account they sign in with (CatalogService::linkAccount),
+ * null for those who only ever get trip links. At most one technician each.
  */
 class Technician extends Model
 {
     /** @use HasFactory<TechnicianFactory> */
     use HasFactory, HasNotesAndAttachments, HasUniqueName, SoftDeletes;
 
-    /** `user_id` is deliberately not fillable: read-only until logins exist. */
+    /** `user_id` is not fillable: it is set from the account's email (CatalogService::linkAccount). */
     protected $fillable = [
         'name',
         'phone',
