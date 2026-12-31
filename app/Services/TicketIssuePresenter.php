@@ -19,6 +19,7 @@ use App\Models\StockMovementLine;
 use App\Models\Technician;
 use App\Models\TechnicianPurchase;
 use App\Models\TicketIssue;
+use App\Models\TripSession;
 use App\Models\TripStopIssue;
 use App\Models\User;
 use App\Models\Warranty;
@@ -49,6 +50,7 @@ class TicketIssuePresenter
         private AttachmentService $attachments,
         private IssueWorkflowService $workflow,
         private MaintenanceSettingsService $settings,
+        private TripService $trips,
     ) {
     }
 
@@ -96,7 +98,15 @@ class TicketIssuePresenter
             ...$revisions('assignments.delays'),
             'tripStopIssues.stop.store',
             'tripStopIssues.stop.storageLocation',
+            'tripStopIssues.stop.attachments.creator',
+            'tripStopIssues.stop.notes.creator',
+            'tripStopIssues.stop.notes.locker',
+            'tripStopIssues.stop.notes.attachments.creator',
             'tripStopIssues.stop.trip.technician',
+            'tripStopIssues.stop.trip.sessions.events',
+            'tripStopIssues.stop.trip.notes.creator',
+            'tripStopIssues.stop.trip.notes.locker',
+            'tripStopIssues.stop.trip.notes.attachments.creator',
             'paymentLines.payment.technician',
             'paymentLines.payment.supplier',
             'paymentLines.payment.creator',
@@ -107,6 +117,7 @@ class TicketIssuePresenter
             'technicianPurchases.paymentLine',
             'technicianPurchases.attachments.creator',
             'stockMovements.creator',
+            'stockMovements.technician',
             'stockMovements.storageLocation',
             'stockMovements.lines.part' => fn ($q) => $q->withTrashed(),
             'stockMovements.lines.storageLocation' => fn ($q) => $q->withTrashed(),
@@ -337,12 +348,25 @@ class TicketIssuePresenter
                     'technician' => $trip->technician ? ['id' => $trip->technician->id, 'name' => $trip->technician->name] : null,
                     'planned_date' => $trip->planned_date?->toDateString(),
                     'trip_status' => $trip->status?->value,
+                    'instructions' => $trip->instructions,
+                    // His time on the whole trip, every stop included.
+                    'sessions' => $trip->sessions->where('mistaken', false)
+                        ->map(fn (TripSession $s) => [
+                            'id' => $s->id,
+                            'clock_in' => $s->clock_in,
+                            'clock_out' => $s->clock_out,
+                            'durations' => $this->trips->durations($s),
+                        ])->values()->all(),
+                    'trip_notes' => $this->notes->presentMany($trip),
                     'store_number' => $stop->store?->store_number,
                     'storage_location' => $stop->storageLocation?->name,
                     'other_store' => $stop->other_store,
                     'stop_status' => $stop->status,
                     'arrived_at' => $stop->arrived_at,
                     'left_at' => $stop->left_at,
+                    'stop_not_done_reason' => $stop->not_done_reason,
+                    'notes' => $this->notes->presentMany($stop),
+                    'attachments' => $this->attachments->presentMany($stop),
                     'purpose' => $row->purpose,
                     'task_status' => $row->task_status,
                     'done_at' => $row->done_at,
@@ -590,6 +614,7 @@ class TicketIssuePresenter
                 'movement_id' => $movement->id,
                 'line_id' => $line->id,
                 'moved_at' => $movement->moved_at,
+                'by' => $movement->technician?->name ?? $movement->creator?->name,
                 'part' => $line->part ? ['id' => $line->part->id, 'name' => $line->part->name] : null,
                 'quantity' => $line->quantity,
                 'value' => $this->lineValue($line),
@@ -771,7 +796,7 @@ class TicketIssuePresenter
 
         foreach ($this->usedLines($issue) as [$m, $line]) {
             $location = ($line->storageLocation ?? $m->storageLocation)?->name;
-            $add($m->moved_at, 'stock_used', 'Used '.$this->quantity($line->quantity).' × '.($line->part?->name ?? 'a part').($location ? " from {$location}" : ''), $m->creator?->name);
+            $add($m->moved_at, 'stock_used', 'Used '.$this->quantity($line->quantity).' × '.($line->part?->name ?? 'a part').($location ? " from {$location}" : ''), $m->technician?->name ?? $m->creator?->name);
         }
 
         foreach ($issue->notes as $n) {

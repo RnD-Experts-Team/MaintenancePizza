@@ -2,6 +2,10 @@
 
 namespace App\Services;
 
+use App\Enums\InspectionStatus;
+use App\Models\Assignment;
+use App\Models\IssueInfoRequest;
+use App\Models\IssueInspection;
 use App\Models\Note;
 use App\Models\Store;
 use App\Models\TicketIssue;
@@ -51,6 +55,24 @@ class TripPresenter
         'attachments.creator',
     ];
 
+    /**
+     * One trip, opened: the same plus what each job's ticket says, so nobody
+     * has to leave the trip to know what the job is. Lists stay on WITH.
+     *
+     * @var list<string>
+     */
+    public const DETAIL_WITH = [
+        ...self::WITH,
+        'stops.stopIssues.ticketIssue.attachments.creator',
+        'stops.stopIssues.ticketIssue.notes.creator',
+        'stops.stopIssues.ticketIssue.notes.locker',
+        'stops.stopIssues.ticketIssue.notes.attachments.creator',
+        'stops.stopIssues.ticketIssue.inspections.technician',
+        'stops.stopIssues.ticketIssue.inspections.attachments.creator',
+        'stops.stopIssues.ticketIssue.infoRequests.attachments.creator',
+        'stops.stopIssues.ticketIssue.assignments',
+    ];
+
     public function __construct(
         private TripService $trips,
         private NoteService $notes,
@@ -77,6 +99,8 @@ class TripPresenter
                 'id' => $trip->technician->id,
                 'name' => $trip->technician->name,
                 'phone' => $trip->technician->phone,
+                // Signs in and finds his trips himself: he needs no link.
+                'has_account' => $trip->technician->user_id !== null,
             ] : null,
             'status' => $trip->status->value,
             'status_label' => $trip->status->label(),
@@ -121,13 +145,13 @@ class TripPresenter
     }
 
     /**
-     * The trip as the technician's link shows it.
+     * The trip as the technician's own page shows it.
      *
      * @return array<string, mixed>
      */
     public function presentPublic(Trip $trip): array
     {
-        $trip->loadMissing(self::WITH);
+        $trip->loadMissing(self::DETAIL_WITH);
         $data = $this->present($trip);
 
         $open = $trip->sessions->first(fn (TripSession $s) => $s->clock_out === null && ! $s->mistaken);
@@ -172,15 +196,17 @@ class TripPresenter
             'notes' => $this->presentNotes($stop, $public),
             'issues' => $stop->stopIssues
                 ->sortBy('id')
-                ->map(fn (TripStopIssue $row) => $this->presentStopIssue($row))
+                ->map(fn (TripStopIssue $row) => $this->presentStopIssue($row, $stop->trip_id))
                 ->values()->all(),
         ];
     }
 
     /**
+     * `details` is there when the trip was opened (DETAIL_WITH), null on lists.
+     *
      * @return array<string, mixed>
      */
-    public function presentStopIssue(TripStopIssue $row): array
+    private function presentStopIssue(TripStopIssue $row, int $tripId): array
     {
         /** @var TicketIssue|null $issue */
         $issue = $row->ticketIssue;
@@ -197,6 +223,54 @@ class TripPresenter
             'task_status' => $row->task_status,
             'done_at' => $row->done_at,
             'not_done_reason' => $row->not_done_reason,
+            'details' => $issue?->relationLoaded('inspections') ? $this->issueDetails($issue, $row, $tripId) : null,
+        ];
+    }
+
+    /**
+     * What the ticket says about a job. Shown on the technician's link too,
+     * so no money and no private notes.
+     *
+     * @return array<string, mixed>
+     */
+    private function issueDetails(TicketIssue $issue, TripStopIssue $row, int $tripId): array
+    {
+        $booking = $issue->assignments
+            ->filter(fn (Assignment $a) => ! $a->mistaken && $a->trip_id === $tripId && ($a->kind ?? 'work') === $row->purpose)
+            ->last();
+
+        return [
+            'reported_at' => $issue->created_at,
+            'impact' => $issue->impact ? ['value' => $issue->impact->value, 'label' => $issue->impact->label()] : null,
+            'contact_name' => $issue->contact_name,
+            'contact_phone' => $issue->contact_phone,
+            'booked_time' => AssignmentService::showTime($booking?->assigned_hour),
+            'booked_time_to' => AssignmentService::showTime($booking?->assigned_hour_to),
+            'target_completion_at' => $issue->target_completion_at,
+            'next_action' => $issue->next_action,
+            'work_performed' => $issue->work_performed,
+            'inspections' => $issue->inspections
+                ->filter(fn (IssueInspection $i) => ! $i->mistaken && $i->status === InspectionStatus::Done)
+                ->map(fn (IssueInspection $i) => [
+                    'id' => $i->id,
+                    'technician' => $i->technician?->name,
+                    'done_at' => $i->done_at,
+                    'findings' => $i->findings,
+                    'recommended_repair' => $i->recommended_repair,
+                    'parts_needed' => $i->parts_needed,
+                    'attachments' => $this->attachments->presentMany($i),
+                ])->values()->all(),
+            'answers' => $issue->infoRequests
+                ->filter(fn (IssueInfoRequest $r) => ! $r->mistaken && $r->answered_at !== null)
+                ->map(fn (IssueInfoRequest $r) => [
+                    'id' => $r->id,
+                    'question' => $r->question,
+                    'answer' => $r->answer,
+                    'answered_by_name' => $r->answered_by_name,
+                    'attachments' => $this->attachments->presentMany($r),
+                ])->values()->all(),
+            'notes' => $this->presentNotes($issue, true),
+            'attachments' => $this->attachments->presentMany($issue),
         ];
     }
 
@@ -308,7 +382,7 @@ class TripPresenter
     }
 
     /**
-     * The link is opened by someone outside the company: who wrote a note or
+     * The link may be opened by someone outside the company: who wrote a note or
      * uploaded a file is shown by name only.
      *
      * @param  array<mixed>  $data

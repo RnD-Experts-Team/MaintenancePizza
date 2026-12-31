@@ -44,6 +44,17 @@ class StorageLocation extends Model
         return $this->hasMany(StockMovementLine::class);
     }
 
+    /**
+     * Set only on what one technician carries; `technician_id` is not
+     * fillable: the row is made by StockService::carriedBy().
+     *
+     * @return BelongsTo<Technician, $this>
+     */
+    public function technician(): BelongsTo
+    {
+        return $this->belongsTo(Technician::class)->withTrashed();
+    }
+
     /** @return BelongsTo<User, $this> */
     public function creator(): BelongsTo
     {

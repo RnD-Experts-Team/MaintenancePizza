@@ -109,7 +109,7 @@ class TripSessionController extends Controller
 
     private function respond(Trip $trip, int $status = 200): JsonResponse
     {
-        return response()->json(['data' => $this->presenter->present($trip->refresh()->load(TripPresenter::WITH), true)], $status);
+        return response()->json(['data' => $this->presenter->present($trip->refresh()->load(TripPresenter::DETAIL_WITH), true)], $status);
     }
 
     private function user(): User

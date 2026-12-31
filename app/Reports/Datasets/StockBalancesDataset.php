@@ -33,6 +33,9 @@ class StockBalancesDataset extends GlobalDataset
     {
         return [
             new Column('part', 'Part', 'string', 'parts.name', groupable: true),
+            new Column('part_code', 'Warehouse number', 'string', 'parts.code', groupable: true),
+            new Column('part_category', 'Used for', 'string', 'part_categories.name', groupable: true),
+            new Column('part_condition', 'New or used', 'string', 'parts.condition', groupable: true),
             new Column('part_number', 'Part number', 'string', 'parts.part_number', groupable: true),
             new Column('brand', 'Brand', 'string', 'parts.brand', groupable: true),
             new Column('unit', 'Unit', 'string', 'parts.unit', groupable: true),
@@ -59,6 +62,7 @@ class StockBalancesDataset extends GlobalDataset
     {
         return DB::table('stock_balances')
             ->join('parts', 'parts.id', '=', 'stock_balances.part_id')
+            ->leftJoin('part_categories', 'part_categories.id', '=', 'parts.part_category_id')
             ->join('storage_locations', 'storage_locations.id', '=', 'stock_balances.storage_location_id');
     }
 

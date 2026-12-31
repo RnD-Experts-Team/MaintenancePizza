@@ -27,12 +27,14 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The technician's trip link (docs/MAINTENANCE.md §3 "Public endpoints").
+ * The technician's own trip page (docs/MAINTENANCE.md §3 "Public endpoints"
+ * and "Signed-in technicians"), through either door:
  *
- * No dashboard login: the `trip.token` middleware has already opened the
- * trip from the token (404 / 410 otherwise), stamped the link as used and
- * taken {token} off the route. Every action returns the trip as his page
- * shows it -- never the audits, never a private note.
+ *  - his trip link, no login: `trip.token` opened the trip from the token;
+ *  - his account: `trip.mine` opened one of his own trips.
+ *
+ * Either way the trip is already on the request. Every action returns the
+ * trip as his page shows it -- never the audits, never a private note.
  *
  * {stop} and {ticketIssue} are looked up under the trip here, not by route
  * binding, so a stop of another trip is a 404 whatever its id.
@@ -230,7 +232,7 @@ class PublicTripController extends Controller
 
     private function respond(Request $request, int $status = 200): JsonResponse
     {
-        $trip = $this->trip($request)->refresh()->load(TripPresenter::WITH);
+        $trip = $this->trip($request)->refresh()->load(TripPresenter::DETAIL_WITH);
 
         return response()->json(['data' => $this->presenter->presentPublic($trip)], $status);
     }

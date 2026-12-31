@@ -108,6 +108,12 @@ class TripService
         return Trip::query()->where('token_hash', self::hashToken($token))->first();
     }
 
+    /** The technician a signed-in user is, when the office linked the two. */
+    public function technicianOf(User $user): ?Technician
+    {
+        return Technician::query()->where('user_id', $user->id)->first();
+    }
+
     /**
      * Whether the link still opens the trip: open, not mistaken, and used (or
      * created) within link_idle_hours.
@@ -139,7 +145,7 @@ class TripService
     }
 
     /**
-     * Every technician action through the link (opening it included) keeps it
+     * Every technician action (opening the trip included) keeps its link
      * alive.
      */
     public function markUsed(Trip $trip): void

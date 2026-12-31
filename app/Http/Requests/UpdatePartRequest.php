@@ -22,6 +22,10 @@ class UpdatePartRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'required', 'string', 'max:255', new UniqueName('parts', 'part', $this->route('part')?->id)],
+            'name_ar' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'code' => ['sometimes', 'nullable', 'string', 'max:32', Rule::unique('parts', 'code')->ignore($this->route('part'))],
+            'part_category_id' => ['sometimes', 'nullable', 'integer', 'exists:part_categories,id'],
+            'condition' => ['sometimes', 'nullable', Rule::in(Part::CONDITIONS)],
             'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'brand' => ['sometimes', 'nullable', 'string', 'max:255'],
             'model' => ['sometimes', 'nullable', 'string', 'max:255'],

@@ -45,7 +45,10 @@ repeated spaces → 422 `name: "There is already a technician called X."`),
 `phone`, `contact_person`, `category_id` (editable list), `location`,
 `coverage_notes`, `hourly_rate`, `emergency_available` (bool),
 `emergency_notes`, `coverage_stores` (store numbers, replaces the list),
-`user_id` (always null for now; read-only).
+`account_email` (write only: the email of the account he signs in with; null
+unlinks; 422 when no account has it or another technician already does).
+Presented as `user {id, name, email}|null`. A linked technician works his
+trips signed in, with no link (§3).
 
 Presented technician adds: `category {id,name}`, `coverage_stores [{id,
 store_number}]`, `covered_issues [{issue_id, title, rating|null, notes,
@@ -85,9 +88,23 @@ subquery, and on show/create/update/restore), notes, attachments, deleted_at.
 
 ### Parts
 Adds `brand`, `model`, `part_number`, `unit` (each|box|pack|ft|m|gal|l|kg|lb|set),
-`track_serials` (bool). `name` unique the same way.
+`track_serials` (bool). `name` unique the same way. Also `name_ar`, `code` (the
+warehouse number written on the part, unique), `part_category_id` (presented as
+`category {id, name, name_ar}`) and `condition` (new|used).
 - `GET parts?search=&trashed=with|only&per_page=` — `search` matches name,
-  brand, model or part number, ignoring capitals.
+  Arabic name, number, brand, model or part number, ignoring capitals.
+- `POST parts` — without `code` it gets the next number, once any part has one.
+  `opening {storage_location_id, quantity, place_value_ids[]}` counts what is
+  already on the shelf in with it (an opening_stock movement; not with
+  `track_serials`); both are saved or neither.
+- `GET part-categories` → `data [{id, name, name_ar, parts_count, on_hand}]`,
+  `uncategorized {parts_count, on_hand}`; `POST part-categories`,
+  `PATCH/DELETE part-categories/{c}` (422 `part_category` while a part uses it).
+  `GET stock-balances?part_category_ids[]=` filters by them (`none` = without one).
+- `php artisan maintenance:import-warehouse {folder} --user= --location= [--dry-run]`
+  loads a prepared `plan.json` with its photos: parts, categories, shelves,
+  opening counts, photos and notes. All or nothing; numbers already here are
+  skipped, so it can be run again.
 - `GET parts/{part}` → the list row plus `units_count` (part units recorded,
   every status). Deleted parts are readable (withTrashed).
 - `GET parts/{part}/units?status=` → part units (serial_number, status
@@ -204,8 +221,9 @@ to, removed technicians included, eager-loaded (no query per issue).
 ### Issue lookup (pickers)
 `GET ticket-issues?search=&store=<store_number>&statuses[]=&limit=` — global
 (every store), newest first, `limit` default 20, max 100. `search` matches the
-catalog title, `other_title`, the description (ignoring capitals) or the
-ticket id (digits, a leading `#` allowed). Issues of a deleted ticket are left
+catalog title, `other_title`, the description (ignoring capitals), the
+store number or other-store name (not for a plain number: `7` is a ticket,
+`00007` a store) or the ticket id (digits, a leading `#` allowed). Issues of a deleted ticket are left
 out. Rows: `{id, ticket_id, title, status, status_label, priority {value,
 label}, store {id, store_number}|null, other_store}` — never the full read.
 
@@ -348,6 +366,23 @@ Public endpoints (`public/trips/{token}`, middleware `trip.token`, throttle
 - `GET …/suppliers?search=`, `GET …/parts?search=` — name lookups.
 
 Every technician action stamps `last_used_at`.
+
+### Signed-in technicians (`my/trips`, middleware `trip.mine`)
+A technician linked to an account (§1 `account_email`) has the same endpoints
+under `my/trips/{trip}/…`, by trip id: links idling out or being replaced do not
+touch him. A trip that is not his (or is mistaken) is 404. A closed trip can be
+read, not written.
+- `GET my/trips?status=open|closed&per_page=` → his trips (open soonest first,
+  closed latest first), `technician {id, name}|null` (null: the account is not
+  linked), `meta`.
+
+### What a trip says about its tickets
+Each stop issue of a trip carries the ticket's `description` and `details`: time booked, store
+impact, contact at the store, target date, next action, inspections, the
+store's answers, work done, notes (never private ones) and photos. A ticket
+issue's `visits` carry the whole trip back: planned date, trip and stop status,
+place, office instructions, clocked sessions with durations, reasons not done,
+notes and photos of the stop.
 
 ---------------------------------------------------------------------------
 
@@ -493,16 +528,31 @@ payment_id|null, receipts (attachments), mistaken.
 ## 5. Storage
 
 Movement types (`App\Enums\StockMovementType`) and direction:
-bought +1, used −1, returned +1, moved (line says), opening_stock +1,
+bought +1, used −1, returned +1, moved (line says), taken (shelf → technician),
+brought_back (technician → shelf), opening_stock +1,
 stock_count (line says), damaged_lost −1, undone (line says).
-`POST stock-movements` accepts used, returned, moved, opening_stock,
-damaged_lost, each with an optional `technician_id` (who did it; presented as
-`technician {id, name}`). bought only comes from a parts payment line; stock_count
+`POST stock-movements` accepts used, returned, moved, taken, brought_back,
+opening_stock, damaged_lost, each with an optional `technician_id` (who did it; presented as
+`technician {id, name, user_id}`). Recorded by one of our technicians signed in
+(§1 `account_email`), it is always his and as of now: `technician_id` and
+`moved_at` in the body are ignored. `GET stock-movements?done_by_technician_ids[]=`
+filters by who did it (without the undos). bought only comes from a parts payment line; stock_count
 only from applying a count; undone only from `/mistaken` (and `/edit`). `used` may carry
 `ticket_issue_id` (from the ticket page or storage page); serial-tracked
 parts need `serials[]` on the line (units must be in_stock at that location;
 used → installed on that issue; damaged_lost → damaged_lost; returned →
 in_stock).
+**With a technician.** What a technician carries is stock at a storage location
+of his own (`storage_locations.technician_id`), made the first time he takes a
+part and named after him. `taken` and `brought_back` need `technician_id`; their
+lines name only the shelf, and the server writes both sides. From what he
+carries, parts are `used` or `damaged_lost` with his location on the line; any
+other type there is a 422, and so is a signed-in technician using somebody
+else's. `GET storage-locations` leaves these locations out; every presented
+location carries `technician_id|null`; stock totals include them.
+`GET stock-held` → per technician `{technician {id, name, user_id},
+storage_location_id, items: [{part, quantity, serials, last_taken_at}]}`.
+
 Presented movements add `type_label`, `ticket_issue`, `payment` {id,
 paid_to name}, `stock_count_id`, line `serials`, and the revision fields
 `revision_of_id`, `replaced_by_id`, `edited_by {id, name}|null`.
@@ -511,7 +561,7 @@ paid_to name}, `stock_count_id`, line `serials`, and the revision fields
 is marked mistaken and undone (exactly as `/mistaken`) and the new version is
 recorded in its place with `revision_of_id` + `edited_by`; its notes and files
 move to the new version. → `{data: new, replaced: old}`. Only used, returned,
-moved, opening_stock, damaged_lost movements not already mistaken (422
+moved, taken, brought_back, opening_stock, damaged_lost movements not already mistaken (422
 `status`). The advisory "only N here" check counts what the old version took
 out as there. Every sum keeps leaving the old one out, as for any mistake (the
 ledger nets it with its undo; datasets and ticket `stock_used` skip mistaken).

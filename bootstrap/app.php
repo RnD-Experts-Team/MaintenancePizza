@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AuthTokenStoreScopeMiddleware;
 use App\Http\Middleware\CheckSecretKeyMiddleware;
+use App\Http\Middleware\MyTripMiddleware;
 use App\Http\Middleware\TripTokenMiddleware;
 use App\Http\Middleware\ObservableThrottleRequests;
 use Illuminate\Foundation\Application;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth.token.store' => AuthTokenStoreScopeMiddleware::class,
             'auth.secret.key' => CheckSecretKeyMiddleware::class,
             'trip.token' => TripTokenMiddleware::class,
+            'trip.mine' => MyTripMiddleware::class,
             'throttle' => ObservableThrottleRequests::class,
         ]);
 
