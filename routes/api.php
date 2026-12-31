@@ -15,8 +15,10 @@ use App\Http\Controllers\IssueWorkflowController;
 use App\Http\Controllers\MaintenanceAnalyticsController;
 use App\Http\Controllers\MaintenanceReportsController;
 use App\Http\Controllers\MaintenanceSettingController;
+use App\Http\Controllers\MyTripController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\PartUnitController;
+use App\Http\Controllers\PartCategoryController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\RevisionController;
 use App\Http\Controllers\PaymentMethodController;
@@ -51,34 +53,45 @@ use Illuminate\Support\Facades\Route;
 | per-link throttle.
 */
 
+$technicianTrip = function () {
+    Route::get('/', [PublicTripController::class, 'show'])->name('show');
+    Route::post('clock-in', [PublicTripController::class, 'clockIn'])->name('clock-in');
+    Route::post('clock-out', [PublicTripController::class, 'clockOut'])->name('clock-out');
+    Route::post('events', [PublicTripController::class, 'events'])->name('events');
+
+    Route::post('stops', [PublicTripController::class, 'stopsStore'])->name('stops.store');
+    Route::post('stops/{stop}/arrive', [PublicTripController::class, 'arrive'])->name('stops.arrive');
+    Route::post('stops/{stop}/leave', [PublicTripController::class, 'leave'])->name('stops.leave');
+    Route::post('stops/{stop}/not-done', [PublicTripController::class, 'stopNotDone'])->name('stops.not-done');
+    Route::post('stops/{stop}/issues/{ticketIssue}/done', [PublicTripController::class, 'issueDone'])->name('issues.done');
+    Route::post('stops/{stop}/issues/{ticketIssue}/not-done', [PublicTripController::class, 'issueNotDone'])->name('issues.not-done');
+
+    Route::post('purchases', [PublicTripController::class, 'purchasesStore'])->name('purchases.store');
+    Route::post('notes', [PublicTripController::class, 'notesStore'])->name('notes');
+
+    Route::get('suppliers', [PublicTripController::class, 'suppliers'])->name('suppliers');
+    Route::get('parts', [PublicTripController::class, 'parts'])->name('parts');
+};
+
 Route::prefix('public/trips/{token}')
+    ->name('public.trips.')
     ->middleware(['throttle:trip-link', 'trip.token'])
-    ->group(function () {
-        Route::get('/', [PublicTripController::class, 'show'])->name('public.trips.show');
-        Route::post('clock-in', [PublicTripController::class, 'clockIn'])->name('public.trips.clock-in');
-        Route::post('clock-out', [PublicTripController::class, 'clockOut'])->name('public.trips.clock-out');
-        Route::post('events', [PublicTripController::class, 'events'])->name('public.trips.events');
-
-        Route::post('stops', [PublicTripController::class, 'stopsStore'])->name('public.trips.stops.store');
-        Route::post('stops/{stop}/arrive', [PublicTripController::class, 'arrive'])->name('public.trips.stops.arrive');
-        Route::post('stops/{stop}/leave', [PublicTripController::class, 'leave'])->name('public.trips.stops.leave');
-        Route::post('stops/{stop}/not-done', [PublicTripController::class, 'stopNotDone'])->name('public.trips.stops.not-done');
-        Route::post('stops/{stop}/issues/{ticketIssue}/done', [PublicTripController::class, 'issueDone'])->name('public.trips.issues.done');
-        Route::post('stops/{stop}/issues/{ticketIssue}/not-done', [PublicTripController::class, 'issueNotDone'])->name('public.trips.issues.not-done');
-
-        Route::post('purchases', [PublicTripController::class, 'purchasesStore'])->name('public.trips.purchases.store');
-        Route::post('notes', [PublicTripController::class, 'notesStore'])->name('public.trips.notes');
-
-        Route::get('suppliers', [PublicTripController::class, 'suppliers'])->name('public.trips.suppliers');
-        Route::get('parts', [PublicTripController::class, 'parts'])->name('public.trips.parts');
-    });
+    ->group($technicianTrip);
 
 /*
 | Rate limits (AppServiceProvider): `throttle:api` covers every route, ahead of
 | the pizzasys call. Routes that upload, export or run analytics add their own
 | tier on top.
 */
-Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
+Route::middleware(['throttle:api', 'auth.token.store'])->group(function () use ($technicianTrip) {
+    /*
+    | The same trip page for a technician with an account: his own trips, no
+    | link to lose or renew. `trip.mine` opens only trips of the technician
+    | linked to the signed-in user.
+    */
+    Route::get('my/trips', [MyTripController::class, 'index'])->name('my.trips.index');
+    Route::prefix('my/trips/{trip}')->name('my.trips.')->middleware('trip.mine')->group($technicianTrip);
+
     /*
     |--------------------------------------------------------------------------
     | Controlled reference catalogs (global, not store-scoped)
@@ -122,6 +135,12 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
     Route::post('categories', [CatalogController::class, 'categoriesStore'])->name('categories.store');
     Route::patch('categories/{category}', [CatalogController::class, 'categoriesUpdate'])->name('categories.update');
     Route::delete('categories/{category}', [CatalogController::class, 'categoriesDestroy'])->name('categories.destroy');
+
+    // What parts are used for, with what each one holds.
+    Route::get('part-categories', [PartCategoryController::class, 'index'])->name('part-categories.index');
+    Route::post('part-categories', [PartCategoryController::class, 'store'])->name('part-categories.store');
+    Route::patch('part-categories/{partCategory}', [PartCategoryController::class, 'update'])->name('part-categories.update');
+    Route::delete('part-categories/{partCategory}', [PartCategoryController::class, 'destroy'])->name('part-categories.destroy');
 
     // How we paid: the editable list behind a payment's method.
     Route::get('payment-methods', [PaymentMethodController::class, 'index'])->name('payment-methods.index');
@@ -234,6 +253,7 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () {
     Route::post('storage-locations/{storageLocation}/notes', [NoteController::class, 'storageLocation'])->middleware('throttle:api-upload')->name('storage-locations.notes');
     Route::post('storage-locations/{storageLocation}/attachments', [AttachmentController::class, 'storageLocation'])->middleware('throttle:api-upload')->name('storage-locations.attachments');
 
+    Route::get('stock-held', [StockMovementController::class, 'held'])->name('stock-held.index');
     Route::get('stock-movements', [StockMovementController::class, 'index'])->name('stock-movements.index');
     Route::post('stock-movements', [StockMovementController::class, 'store'])->name('stock-movements.store');
     Route::get('stock-movements/{stockMovement}', [StockMovementController::class, 'show'])->name('stock-movements.show');

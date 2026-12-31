@@ -336,6 +336,10 @@ class TicketIssueService
                 ->whereRaw('LOWER(other_title) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(description) LIKE ?', [$like])
                 ->orWhereHas('issue', fn ($c) => $c->whereRaw('LOWER(title) LIKE ?', [$like]))
+                // "7" is ticket 7, not every store with a 7 in it; "00007" is a store.
+                ->when(! ctype_digit($number) || $number[0] === '0', fn ($place) => $place
+                    ->orWhereHas('ticket.store', fn ($c) => $c->whereRaw('LOWER(store_number) LIKE ?', [$like]))
+                    ->orWhereHas('ticket', fn ($c) => $c->whereRaw('LOWER(other_store) LIKE ?', [$like])))
                 ->when(ctype_digit($number), fn ($id) => $id->orWhere('ticket_id', (int) $number)));
         }
 

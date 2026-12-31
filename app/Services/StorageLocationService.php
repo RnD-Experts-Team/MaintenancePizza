@@ -29,10 +29,11 @@ class StorageLocationService
     ) {
     }
 
+    /** The places. What a technician carries is GET stock-held, not a place to pick. */
     public function list(?string $trashed, int $perPage): LengthAwarePaginator
     {
         /** @var Builder<StorageLocation> $query */
-        $query = StorageLocation::query()->with('creator')->orderBy('name');
+        $query = StorageLocation::query()->whereNull('technician_id')->with('creator')->orderBy('name');
 
         match ($trashed) {
             'with' => $query->withTrashed(),
@@ -81,6 +82,7 @@ class StorageLocationService
             'name' => $location->name,
             'code' => $location->code,
             'address' => $location->address,
+            'technician_id' => $location->technician_id,
             'notes' => $this->notes->presentMany($location),
             'attachments' => $this->attachments->presentMany($location),
             'created_by' => $location->created_by,

@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\StockMovement;
 use App\Models\StockMovementLine;
+use App\Models\Technician;
 
 /**
  * `POST stock-movements/{stockMovement}/edit`: the same body as create. The
@@ -12,6 +13,12 @@ use App\Models\StockMovementLine;
  */
 class EditStockMovementRequest extends StoreStockMovementRequest
 {
+    /** Correcting an entry keeps who did it and when as given. */
+    protected function recordingTechnician(): ?Technician
+    {
+        return null;
+    }
+
     protected function givenBackByEdit(int $partId, int $locationId): string
     {
         $movement = $this->route('stockMovement');

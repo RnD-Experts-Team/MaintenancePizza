@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Issue;
 use App\Models\Part;
 use App\Models\PartUnit;
+use App\Models\StorageLocation;
 use App\Models\Store;
 use App\Models\Technician;
 use App\Models\TechnicianIssueAbility;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * All controlled reference catalogs (issues, technicians, categories, parts):
@@ -36,6 +38,8 @@ class CatalogService
         'notes.attachments.creator',
         'attachments.creator',
     ];
+
+    private const PART_LOADS = [...self::CATALOG_LOADS, 'category'];
 
     /**
      * Issues also say how many troubleshooting guides they have -- enough for
@@ -110,7 +114,7 @@ class CatalogService
      * A technician is shown with their category, the stores they cover and
      * their per-issue abilities (for the average rating and the count).
      */
-    private const TECHNICIAN_LOADS = ['category', 'coverageStores', 'abilities', ...self::CATALOG_LOADS];
+    private const TECHNICIAN_LOADS = ['category', 'user', 'coverageStores', 'abilities', ...self::CATALOG_LOADS];
 
     /**
      * The technician list and the pickers (docs/MAINTENANCE.md §1).
@@ -278,6 +282,7 @@ class CatalogService
         $technician = DB::transaction(function () use ($data) {
             $technician = $this->persist(new Technician($this->tidyName($data)));
             $this->syncCoverage($technician, $data);
+            $this->linkAccount($technician, $data);
 
             return $technician;
         });
@@ -311,6 +316,34 @@ class CatalogService
     }
 
     /**
+     * The account they sign in with, named by its email (users come from
+     * pizzasys, so it has to exist there first). One technician per account:
+     * it decides whose trips they open.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function linkAccount(Technician $technician, array $data): void
+    {
+        if (!array_key_exists('account_email', $data)) {
+            return;
+        }
+
+        $userId = null;
+
+        if ($data['account_email'] !== null) {
+            $userId = User::query()->whereRaw('LOWER(email) = ?', [mb_strtolower($data['account_email'])])->value('id')
+                ?? throw ValidationException::withMessages(['account_email' => 'There is no account with this email. Create the account first.']);
+
+            $other = Technician::withTrashed()->where('user_id', $userId)->whereKeyNot($technician->id)->first();
+            if ($other !== null) {
+                throw ValidationException::withMessages(['account_email' => "This account is already linked to {$other->name}."]);
+            }
+        }
+
+        $technician->forceFill(['user_id' => $userId])->save();
+    }
+
+    /**
      * Soft delete. Their "call first" pins go with them (see
      * TechnicianAbilityService::clearPins); stars and notes stay for a restore.
      */
@@ -340,7 +373,10 @@ class CatalogService
     {
         DB::transaction(function () use ($technician, $data) {
             $technician->fill($this->tidyName($data))->save();
+            // What he carries goes by his name.
+            StorageLocation::withTrashed()->where('technician_id', $technician->id)->update(['name' => $technician->name]);
             $this->syncCoverage($technician, $data);
+            $this->linkAccount($technician, $data);
         });
 
         return $this->showTechnician($technician);
@@ -391,13 +427,15 @@ class CatalogService
      */
     public function listParts(?string $trashed, int $perPage, ?string $search = null): LengthAwarePaginator
     {
-        $query = $this->trashed(Part::query()->with(self::CATALOG_LOADS)->latest(), $trashed);
+        $query = $this->trashed(Part::query()->with(self::PART_LOADS)->latest(), $trashed);
 
         $search = mb_strtolower(trim((string) $search));
         if ($search !== '') {
             $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
             $query->where(fn (Builder $q) => $q
                 ->whereRaw('LOWER(name) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(name_ar) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(code) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(brand) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(model) LIKE ?', [$like])
                 ->orWhereRaw('LOWER(part_number) LIKE ?', [$like]));
@@ -414,7 +452,7 @@ class CatalogService
      */
     public function showPart(Part $part): array
     {
-        $part->load(self::CATALOG_LOADS)->loadCount('units');
+        $part->load(self::PART_LOADS)->loadCount('units');
 
         return $this->presentPart($part) + [
             'units_count' => (int) $part->units_count,
@@ -427,7 +465,20 @@ class CatalogService
      */
     public function createPart(array $data): array
     {
-        return $this->presentPart($this->persist(new Part($this->tidyName($data)))->load(self::CATALOG_LOADS));
+        $data['code'] ??= $this->nextPartCode();
+
+        return $this->presentPart($this->persist(new Part($this->tidyName($data)))->load(self::PART_LOADS));
+    }
+
+    /**
+     * The next warehouse number, as wide as the ones in use ("0189"). None
+     * until the first part has one: numbering starts with the warehouse's own.
+     */
+    private function nextPartCode(): ?string
+    {
+        $last = Part::withTrashed()->whereNotNull('code')->orderByRaw('CAST(code AS UNSIGNED) DESC')->value('code');
+
+        return $last === null ? null : str_pad((string) ((int) $last + 1), 4, '0', STR_PAD_LEFT);
     }
 
     public function deletePart(Part $part): void
@@ -442,7 +493,7 @@ class CatalogService
     {
         $part->restore();
 
-        return $this->presentPart($part->load(self::CATALOG_LOADS));
+        return $this->presentPart($part->load(self::PART_LOADS));
     }
 
     /**
@@ -453,7 +504,7 @@ class CatalogService
     {
         $part->fill($this->tidyName($data))->save();
 
-        return $this->presentPart($part->load(self::CATALOG_LOADS));
+        return $this->presentPart($part->load(self::PART_LOADS));
     }
 
     /**
@@ -558,8 +609,11 @@ class CatalogService
             'hourly_rate' => $technician->hourly_rate === null ? null : number_format((float) $technician->hourly_rate, 2, '.', ''),
             'emergency_available' => (bool) $technician->emergency_available,
             'emergency_notes' => $technician->emergency_notes,
-            // Always null for now: technicians have no logins yet.
+            // The account they sign in with, null when they have none.
             'user_id' => $technician->user_id,
+            'user' => $technician->relationLoaded('user') && $technician->user
+                ? $this->presentUser($technician->user)
+                : null,
             'location' => $technician->location,
             'coverage_notes' => $technician->coverage_notes,
             // The stores they can cover (null when not loaded on this read).
@@ -627,6 +681,12 @@ class CatalogService
         return [
             'id' => $part->id,
             'name' => $part->name,
+            'name_ar' => $part->name_ar,
+            'code' => $part->code,
+            'category' => $part->relationLoaded('category') && $part->category
+                ? ['id' => $part->category->id, 'name' => $part->category->name, 'name_ar' => $part->category->name_ar]
+                : null,
+            'condition' => $part->condition,
             'description' => $part->description,
             'brand' => $part->brand,
             'model' => $part->model,

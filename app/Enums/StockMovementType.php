@@ -20,6 +20,8 @@ enum StockMovementType: string
     case Used = 'used';
     case Returned = 'returned';
     case Moved = 'moved';
+    case Taken = 'taken';
+    case BroughtBack = 'brought_back';
     case OpeningStock = 'opening_stock';
     case StockCount = 'stock_count';
     case DamagedLost = 'damaged_lost';
@@ -32,6 +34,8 @@ enum StockMovementType: string
             self::Used => 'Used',
             self::Returned => 'Returned',
             self::Moved => 'Moved',
+            self::Taken => 'Taken',
+            self::BroughtBack => 'Brought back',
             self::OpeningStock => 'Opening stock',
             self::StockCount => 'Stock count',
             self::DamagedLost => 'Damaged or lost',
@@ -49,8 +53,25 @@ enum StockMovementType: string
         return match ($this) {
             self::Bought, self::Returned, self::OpeningStock => 1,
             self::Used, self::DamagedLost => -1,
-            self::Moved, self::StockCount, self::Undone => 0,
+            self::Moved, self::Taken, self::BroughtBack, self::StockCount, self::Undone => 0,
         };
+    }
+
+    /** Leaves one location and arrives at another: what is on hand in all does not change. */
+    public function isTransfer(): bool
+    {
+        return in_array($this, [self::Moved, ...self::withTechnician()], true);
+    }
+
+    /**
+     * Between a shelf and what a technician carries. The request names only the
+     * shelf; the other side is always that technician's own location.
+     *
+     * @return array<int, self>
+     */
+    public static function withTechnician(): array
+    {
+        return [self::Taken, self::BroughtBack];
     }
 
     /**
@@ -61,7 +82,7 @@ enum StockMovementType: string
      */
     public static function manual(): array
     {
-        return [self::Used, self::Returned, self::Moved, self::OpeningStock, self::DamagedLost];
+        return [self::Used, self::Returned, self::Moved, self::Taken, self::BroughtBack, self::OpeningStock, self::DamagedLost];
     }
 
     /**

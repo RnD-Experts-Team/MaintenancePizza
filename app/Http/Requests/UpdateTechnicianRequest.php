@@ -37,6 +37,8 @@ class UpdateTechnicianRequest extends FormRequest
             'coverage_notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'coverage_stores' => ['sometimes', 'array', 'max:500'],
             'coverage_stores.*' => ['string', 'distinct', 'exists:stores,store_number'],
+            // The dashboard account they sign in with; null takes it off.
+            'account_email' => ['sometimes', 'nullable', 'email', 'max:255'],
         ];
     }
 }

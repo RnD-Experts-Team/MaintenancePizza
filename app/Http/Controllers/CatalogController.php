@@ -18,6 +18,8 @@ use App\Services\CatalogService;
 use App\Services\StockService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Single controller for every controlled catalog (issues, technicians,
@@ -141,7 +143,19 @@ class CatalogController extends Controller
 
     public function partsStore(StorePartRequest $request)
     {
-        return response()->json(['data' => $this->catalog->createPart($request->validated())], 201);
+        $data = $request->validated();
+        $opening = Arr::pull($data, 'opening');
+
+        $part = DB::transaction(function () use ($data, $opening) {
+            $part = $this->catalog->createPart($data);
+            if ($opening !== null) {
+                $this->stock->recordOpening($part['id'], $opening['storage_location_id'], (string) $opening['quantity'], $opening['place_value_ids'] ?? []);
+            }
+
+            return $part;
+        });
+
+        return response()->json(['data' => $part], 201);
     }
 
     public function partsUpdate(UpdatePartRequest $request, Part $part)

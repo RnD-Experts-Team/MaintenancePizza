@@ -25,6 +25,7 @@ class StockBalanceController extends Controller
         $filters = $request->only([
             'part_ids',
             'storage_location_ids',
+            'part_category_ids',
             'non_zero',
             'negative_only',
             'per_page',

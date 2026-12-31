@@ -11,9 +11,11 @@ use App\Models\StockBalancePlace;
 use App\Models\StockMovement;
 use App\Models\StockMovementLine;
 use App\Models\StorageLocation;
+use App\Models\Technician;
 use App\Models\StoragePlaceValue;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -122,6 +124,103 @@ class StockService
     }
 
     /**
+     * Where what this technician carries is counted, made the first time he
+     * takes a part.
+     */
+    public function carriedBy(Technician $technician): StorageLocation
+    {
+        return StorageLocation::withTrashed()->where('technician_id', $technician->id)->first()
+            ?? tap(new StorageLocation(['name' => $technician->name]), fn (StorageLocation $l) => $l->forceFill([
+                'technician_id' => $technician->id,
+                'created_by' => Auth::id(),
+            ])->save());
+    }
+
+    /**
+     * Both sides of parts taken by, or brought back from, a technician. The
+     * lines name the shelf; the other side is what he carries.
+     *
+     * @param  array<int, array<string, mixed>>  $lines
+     * @return array<int, array<string, mixed>>
+     */
+    public function technicianLines(StockMovementType $type, Technician $technician, array $lines): array
+    {
+        $carried = $this->carriedBy($technician)->id;
+        $shelf = $type === StockMovementType::Taken ? -1 : 1;
+        $both = [];
+        foreach ($lines as $i => $line) {
+            $line['serials_key'] = "lines.{$i}.serials";
+            $both[] = ['direction' => $shelf] + $line;
+            $both[] = ['direction' => -$shelf, 'storage_location_id' => $carried] + $line;
+        }
+
+        return $both;
+    }
+
+    /**
+     * What every technician has with him now, by technician.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function held(): array
+    {
+        $locations = StorageLocation::withTrashed()->whereNotNull('technician_id')->with('technician')->orderBy('name')->get();
+        $ids = $locations->modelKeys();
+        $balances = StockBalance::query()->with(['part' => fn ($q) => $q->withTrashed()->with(['category', 'attachments.creator'])])
+            ->whereIn('storage_location_id', $ids)->where('quantity', '!=', 0)->orderBy('part_id')->get()->groupBy('storage_location_id');
+        $serials = PartUnit::query()->whereIn('storage_location_id', $ids)->where('status', 'in_stock')->orderBy('serial_number')->get()
+            ->groupBy(fn (PartUnit $u) => $this->key($u->part_id, $u->storage_location_id));
+        $taken = DB::table('stock_movement_lines as l')
+            ->join('stock_movements as m', 'm.id', '=', 'l.stock_movement_id')
+            ->whereIn('l.storage_location_id', $ids)
+            ->where('m.type', StockMovementType::Taken->value)
+            ->where('m.mistaken', false)
+            ->groupBy('l.part_id', 'l.storage_location_id')
+            ->selectRaw('l.part_id, l.storage_location_id, MAX(m.moved_at) as at')
+            ->get()->keyBy(fn ($r) => $this->key((int) $r->part_id, (int) $r->storage_location_id));
+
+        return $locations->map(fn (StorageLocation $l) => [
+            'technician' => ['id' => $l->technician->id, 'name' => $l->technician->name, 'user_id' => $l->technician->user_id],
+            'storage_location_id' => $l->id,
+            'items' => ($balances->get($l->id) ?? collect())->map(function (StockBalance $b) use ($serials, $taken) {
+                $key = $this->key($b->part_id, $b->storage_location_id);
+                $at = $taken->get($key)?->at;
+
+                return [
+                    'part' => $b->part ? $this->catalog->presentPart($b->part) : null,
+                    'quantity' => $b->quantity,
+                    'serials' => ($serials->get($key) ?? collect())->pluck('serial_number')->all(),
+                    'last_taken_at' => $at === null ? null : Carbon::parse($at),
+                ];
+            })->values()->all(),
+        ])->all();
+    }
+
+    /**
+     * Count in what a new part already has on the shelf, and where it sits.
+     *
+     * @param  array<int, int>  $placeValueIds
+     */
+    public function recordOpening(int $partId, int $locationId, string $quantity, array $placeValueIds = [], ?string $body = null): StockMovement
+    {
+        return DB::transaction(function () use ($partId, $locationId, $quantity, $placeValueIds, $body) {
+            $movement = $this->record(
+                ['moved_at' => now(), 'type' => StockMovementType::OpeningStock, 'storage_location_id' => $locationId, 'body' => $body],
+                [['part_id' => $partId, 'storage_location_id' => $locationId, 'quantity' => $quantity, 'direction' => StockMovementType::OpeningStock->defaultDirection()]],
+            );
+
+            if ($placeValueIds !== []) {
+                $this->setBalancePlace(
+                    StockBalance::query()->where('part_id', $partId)->where('storage_location_id', $locationId)->firstOrFail(),
+                    $placeValueIds,
+                );
+            }
+
+            return $movement;
+        });
+    }
+
+    /**
      * Write one line and move its balance. Called only from record(), with the
      * balances already locked.
      *
@@ -186,10 +285,10 @@ class StockService
      *
      *   out lines   the units must be in_stock at that line's location;
      *               used → installed on the movement's ticket issue,
-     *               moved → in transit until an in line of the same move
+     *               a transfer → in transit until an in line of the same move
      *               takes them, anything else → damaged_lost;
      *   in lines    bought → new units (carrying the payment line);
-     *               moved → the units this move took out, in_stock here;
+     *               a transfer → the units this move took out, in_stock here;
      *               anything else → an existing unit back in stock, or a
      *               new one.
      *
@@ -250,14 +349,14 @@ class StockService
                             'storage_location_id' => null,
                             'installed_at' => $movement->moved_at,
                         ],
-                        StockMovementType::Moved => ['storage_location_id' => null],
+                        StockMovementType::Moved, StockMovementType::Taken, StockMovementType::BroughtBack => ['storage_location_id' => null],
                         default => ['status' => 'damaged_lost'],
                     })->save();
 
-                    if ($type === StockMovementType::Moved) {
+                    if ($type->isTransfer()) {
                         $inTransit[$partId][$serial] = $unit;
                     }
-                } elseif ($type === StockMovementType::Moved) {
+                } elseif ($type->isTransfer()) {
                     if (! isset($inTransit[$partId][$serial])) {
                         throw ValidationException::withMessages([
                             $key => "Serial {$serial} arrives here but leaves nowhere: put it on the line it moves out of too.",
@@ -492,6 +591,12 @@ class StockService
             $query->whereIn('paid_by_technician_id', array_filter((array) $filters['paid_by_technician_ids']));
         }
 
+        // Who did it (`technician_id`), not who paid. An undo is the office's.
+        if (! empty($filters['done_by_technician_ids'])) {
+            $query->whereIn('technician_id', array_filter((array) $filters['done_by_technician_ids']))
+                ->where('type', '!=', StockMovementType::Undone->value);
+        }
+
         if (! empty($filters['ticket_issue_ids'])) {
             $query->whereIn('ticket_issue_id', array_filter((array) $filters['ticket_issue_ids']));
         }
@@ -554,6 +659,8 @@ class StockService
             $query->where('quantity', '<', 0);
         }
 
+        $this->inCategories($query, $filters);
+
         $page = $query->orderBy('part_id')->orderBy('storage_location_id')
             ->paginate(max(1, (int) ($filters['per_page'] ?? 50)));
 
@@ -614,12 +721,14 @@ class StockService
             $query->havingRaw('SUM(quantity) < 0');
         }
 
+        $this->inCategories($query, $filters);
+
         $page = $query->orderBy('part_id')
             ->paginate(max(1, (int) ($filters['per_page'] ?? 50)));
 
         $partIds = collect($page->items())->pluck('part_id')->map(fn ($id) => (int) $id)->all();
 
-        $parts = Part::withTrashed()->whereIn('id', $partIds)->get()->keyBy('id');
+        $parts = Part::withTrashed()->with(['category', 'attachments.creator'])->whereIn('id', $partIds)->get()->keyBy('id');
 
         // One more query for the whole page. Value is walked from the ledger;
         // the quantity above stays from stock_balances, so it can never
@@ -670,6 +779,24 @@ class StockService
                 'updated_at' => $row->updated_at,
             ];
         });
+    }
+
+    /**
+     * ?part_category_ids[]= -- parts used for any of these; `none` for the
+     * parts in no category.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    private function inCategories(Builder|\Illuminate\Database\Query\Builder $query, array $filters): void
+    {
+        $wanted = array_filter((array) ($filters['part_category_ids'] ?? []));
+        if ($wanted === []) {
+            return;
+        }
+
+        $query->whereIn('part_id', Part::withTrashed()->select('id')->where(fn (Builder $q) => $q
+            ->whereIn('part_category_id', array_diff($wanted, ['none']))
+            ->when(in_array('none', $wanted, true), fn (Builder $q) => $q->orWhereNull('part_category_id'))));
     }
 
     /**
@@ -1186,7 +1313,7 @@ class StockService
                 : null,
             // Who did it (took, moved, returned the parts), when recorded.
             'technician' => $movement->relationLoaded('technician') && $movement->technician
-                ? ['id' => $movement->technician->id, 'name' => $movement->technician->name]
+                ? ['id' => $movement->technician->id, 'name' => $movement->technician->name, 'user_id' => $movement->technician->user_id]
                 : null,
             'body' => $movement->body,
             'payment_line_id' => $movement->payment_line_id,

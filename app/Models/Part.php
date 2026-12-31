@@ -23,7 +23,10 @@ class Part extends Model
 
     public const UNITS = ['each', 'box', 'pack', 'ft', 'm', 'gal', 'l', 'kg', 'lb', 'set'];
 
-    protected $fillable = ['name', 'description', 'brand', 'model', 'part_number', 'unit', 'track_serials'];
+    /** New or used, where someone said. */
+    public const CONDITIONS = ['new', 'used'];
+
+    protected $fillable = ['name', 'name_ar', 'code', 'part_category_id', 'condition', 'description', 'brand', 'model', 'part_number', 'unit', 'track_serials'];
 
     /**
      * @return array<string, string>
@@ -39,6 +42,12 @@ class Part extends Model
     public function stockBalances(): HasMany
     {
         return $this->hasMany(StockBalance::class);
+    }
+
+    /** @return BelongsTo<PartCategory, $this> */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(PartCategory::class, 'part_category_id');
     }
 
     /** @return HasMany<PartUnit, $this> */
