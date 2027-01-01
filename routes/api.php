@@ -16,6 +16,7 @@ use App\Http\Controllers\MaintenanceAnalyticsController;
 use App\Http\Controllers\MaintenanceReportsController;
 use App\Http\Controllers\MaintenanceSettingController;
 use App\Http\Controllers\MyTripController;
+use App\Http\Controllers\MosScorecardExportController;
 use App\Http\Controllers\NoteController;
 use App\Http\Controllers\PartUnitController;
 use App\Http\Controllers\PartCategoryController;
@@ -401,6 +402,13 @@ Route::middleware(['throttle:api', 'auth.token.store'])->group(function () use (
     // Query), so it is behind the X-Secret-Key header like the export, not a
     // user's bearer token.
     Route::get('maintenance-reports', MaintenanceReportsController::class)->name('maintenance-reports.show')->withoutMiddleware('auth.token.store')->middleware(['throttle:service-secret', 'throttle:api-heavy', 'auth.secret.key']);
+    // The data behind the MOS scorecard workbook, as CSV (Power Query, same header).
+    Route::prefix('mos-scorecard')->name('mos-scorecard.')->withoutMiddleware('auth.token.store')->middleware(['throttle:service-secret', 'throttle:api-heavy', 'auth.secret.key'])->group(function () {
+        Route::get('issues/export/csv', [MosScorecardExportController::class, 'issues'])->name('issues');
+        Route::get('daily-updates/export/csv', [MosScorecardExportController::class, 'dailyUpdates'])->name('daily-updates');
+        Route::get('payments/export/csv', [MosScorecardExportController::class, 'payments'])->name('payments');
+        Route::get('coverage/export/csv', [MosScorecardExportController::class, 'coverage'])->name('coverage');
+    });
     Route::get('export/excel', ExportController::class)->name('export.excel')->withoutMiddleware('auth.token.store')->middleware(['throttle:service-secret', 'throttle:api-export', 'auth.secret.key']);
 
     /*
