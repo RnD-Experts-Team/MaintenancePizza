@@ -7598,6 +7598,227 @@
         "security": []
       }
     },
+    "/mos-scorecard/issues/export/csv": {
+      "get": {
+        "tags": [
+          "Analytics",
+          "Export"
+        ],
+        "summary": "Issues for the MOS scorecard (CSV)",
+        "description": "Requires the secret-key header X-Secret-Key (not the bearer token): it is read by the MOS scorecard workbook (Power Query). Every issue still open, finished since start_date or due since start_date. Dates are days in New York.",
+        "operationId": "mosScorecardIssues",
+        "parameters": [
+          {
+            "name": "X-Secret-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The service secret (X_SECRET_KEY)"
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "First day, included"
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Last day, included. At most 400 days after start_date."
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "CSV, header row first. Yes/no columns are 1 and 0.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/mos-scorecard/daily-updates/export/csv": {
+      "get": {
+        "tags": [
+          "Analytics",
+          "Export"
+        ],
+        "summary": "Open issue days and whether the office updated them (CSV)",
+        "description": "Requires the secret-key header X-Secret-Key (not the bearer token): it is read by the MOS scorecard workbook (Power Query). One row per issue per whole day it was open, up to yesterday.",
+        "operationId": "mosScorecardDailyUpdates",
+        "parameters": [
+          {
+            "name": "X-Secret-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The service secret (X_SECRET_KEY)"
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "First day, included"
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Last day, included. At most 400 days after start_date."
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "CSV, header row first. Yes/no columns are 1 and 0.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/mos-scorecard/payments/export/csv": {
+      "get": {
+        "tags": [
+          "Analytics",
+          "Export"
+        ],
+        "summary": "Payments for the MOS scorecard (CSV)",
+        "description": "Requires the secret-key header X-Secret-Key (not the bearer token): it is read by the MOS scorecard workbook (Power Query). Payments dated in the range, mistaken ones included, refunds left out.",
+        "operationId": "mosScorecardPayments",
+        "parameters": [
+          {
+            "name": "X-Secret-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The service secret (X_SECRET_KEY)"
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "First day, included"
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Last day, included. At most 400 days after start_date."
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "CSV, header row first. Yes/no columns are 1 and 0.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          }
+        }
+      }
+    },
+    "/mos-scorecard/coverage/export/csv": {
+      "get": {
+        "tags": [
+          "Analytics",
+          "Export"
+        ],
+        "summary": "Technicians by equipment group (CSV)",
+        "description": "Requires the secret-key header X-Secret-Key (not the bearer token): it is read by the MOS scorecard workbook (Power Query). Who covers each equipment group; a group nobody covers has one row with no technician.",
+        "operationId": "mosScorecardCoverage",
+        "parameters": [
+          {
+            "name": "X-Secret-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The service secret (X_SECRET_KEY)"
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "CSV, header row first. Yes/no columns are 1 and 0.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          }
+        }
+      }
+    },
     "/troubleshooting-guides": {
       "get": {
         "tags": [

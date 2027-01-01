@@ -164,7 +164,7 @@ class MaintenanceReportsService
      *
      * @return array<int, true>
      */
-    private function mosUserIds(): array
+    public function mosUserIds(): array
     {
         return DB::table('payments')->whereNotNull('created_by')->select('created_by')
             ->union(DB::table('trips')->whereNotNull('created_by')->select('created_by'))
